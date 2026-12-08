@@ -3,11 +3,19 @@
 A planar double pendulum under gravity, as a Gymnasium environment, with a configurable
 set of actuated joints. Needs only `numpy` and `gymnasium`.
 
+![the arm swung up and balanced](docs/swing.gif)
+
+*The fully actuated arm driven to the upright and held there. This is a hand-written PD
+controller with the torque limit raised to 40 N m -- NOT a learned policy, and not the
+default `tau_max = 1.0`, which is far too weak to lift the arm directly. It is here to
+show the plant and the goal, and it is the bar an RL result has to clear.*
+
 ![two runs 0.001 rad apart, separating](docs/chaos.gif)
 
-*Two identical arms released 0.001 rad apart, with no torque. Same simulator, same energy
--- the divergence is the plant itself, not a model of it. It is why a learned model of
-this system has a short honest horizon however much data it is given.*
+*The same simulator twice, released 0.001 rad apart with no torque at all: left
+unperturbed, right perturbed. They track each other for a few seconds and then separate
+completely. The divergence is the plant itself, not a model of it, which is why a learned
+model of this system has a short honest horizon however much data it is given.*
 
 ## Install
 
