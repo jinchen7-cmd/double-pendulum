@@ -115,7 +115,3 @@ python -m double_pendulum.test_acrobot      # 29 tests, no pytest required
 The load-bearing one is unforced energy conservation: it is the check that the mass
 matrix, the Coriolis terms and the gravity vector all agree. Nearly every other property
 here would still hold with a sign error in gravity.
-
-## License
-
-MIT.
