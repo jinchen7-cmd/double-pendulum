@@ -7,7 +7,7 @@ name = "gym-double-pendulum"
 version = "0.1.0"
 description = "Planar double pendulum for Gymnasium: fully actuated, acrobot and pendubot, with verified RK4 dynamics"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["gymnasium", "reinforcement-learning", "control", "double-pendulum",
