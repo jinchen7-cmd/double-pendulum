@@ -10,7 +10,7 @@ controller with the torque limit raised to 40 N m -- NOT a learned policy, and n
 default `tau_max = 1.0`, which is far too weak to lift the arm directly. It is here to
 show the plant and the goal, and it is the bar an RL result has to clear.*
 
-![two runs 0.001 rad apart, separating](docs/chaos.gif)
+![two runs 0.001 rad apart, separating](docs/divergence.gif)
 
 *The same simulator twice, released 0.001 rad apart with no torque at all: left
 unperturbed, right perturbed. They track each other for a few seconds and then separate
