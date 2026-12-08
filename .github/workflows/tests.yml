@@ -1,0 +1,42 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Tests
+        run: python -m double_pendulum.test_acrobot
+      - name: The usage the README documents
+        run: |
+          python - <<'PY'
+          import gymnasium as gym
+          import double_pendulum          # required: this is what registers the ids
+          env = gym.make("DoublePendulum-v0")
+          obs, info = env.reset(seed=0)
+          obs, reward, terminated, truncated, info = env.step([0.5, -0.5])
+          assert obs.shape == (6,) and env.action_space.shape == (2,)
+          print("README quickstart OK, gymnasium", gym.__version__)
+          PY
+      - name: Gymnasium env checker
+        run: |
+          python - <<'PY'
+          import gymnasium as gym
+          from gymnasium.utils.env_checker import check_env
+          import double_pendulum
+          for env_id in double_pendulum.GYM_IDS:
+              check_env(gym.make(env_id).unwrapped, skip_render_check=True)
+              print(env_id, "OK")
+          PY

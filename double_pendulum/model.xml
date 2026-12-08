@@ -1,0 +1,101 @@
+<!--
+  Double pendulum, for RENDERING ONLY.
+
+  The physics of record is double_pendulum/acrobot.py: explicit H, C, G and an RK4 step,
+  checked by unforced energy conservation (drift 1.5e-6 over 10 s). MuJoCo is NOT used to
+  integrate anything here -- `render_mujoco.py` sets qpos to the angles that integrator
+  already produced and asks MuJoCo only to draw them. Two simulators in one result is a
+  way to be quietly wrong, so only one of them is ever stepped.
+
+  The bodies nevertheless carry the SAME parameters as the plant (m = 1, l = 1, lc = 0.5,
+  I = 1 per link), so the arm you see has the mass distribution the equations use rather
+  than a convenient stand-in: if someone does step this model, it should not silently be a
+  different pendulum.
+
+  Convention, matching acrobot.py:
+      joint angle 0  -> link hangs straight down
+      +angle         -> tip moves toward +x
+  which is why the hinge axis is (0, -1, 0): a positive rotation about -y carries a point
+  at -z toward +x. `render_mujoco.py` asserts this against tip_xy() rather than trusting it.
+
+  The look -- gradient sky, checkered ground, soft shadows -- is MuJoCo's builtin textures,
+  the same ingredients dm_control's suite uses, so these GIFs sit next to the cart-pole's
+  swing_up.gif without looking like they came from somewhere else.
+-->
+<mujoco model="double_pendulum">
+  <compiler angle="radian" inertiafromgeom="false"/>
+  <option timestep="0.01" gravity="0 0 -9.8" integrator="RK4"/>
+
+  <visual>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.7 0.7 0.7" specular="0.25 0.25 0.25"/>
+    <map shadowclip="4" zfar="40" znear="0.05"/>
+    <quality shadowsize="4096" offsamples="8"/>
+    <global offwidth="960" offheight="960"/>
+  </visual>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient"
+             rgb1="0.33 0.50 0.72" rgb2="0.78 0.86 0.94" width="512" height="512"/>
+    <texture name="grid" type="2d" builtin="checker"
+             rgb1="0.24 0.27 0.32" rgb2="0.30 0.34 0.40" width="512" height="512"/>
+    <material name="ground" texture="grid" texrepeat="8 8" texuniform="true"
+              reflectance="0.18" specular="0.3" shininess="0.3"/>
+    <material name="upper" rgba="0.15 0.39 0.92 1" specular="0.6" shininess="0.6"/>
+    <material name="lower" rgba="0.92 0.35 0.05 1" specular="0.6" shininess="0.6"/>
+    <material name="hub"   rgba="0.20 0.22 0.26 1" specular="0.5" shininess="0.5"/>
+  </asset>
+
+  <worldbody>
+    <light name="key" pos="1.6 -2.2 5.2" dir="-0.25 0.4 -1" directional="true"
+           diffuse="0.65 0.65 0.65" specular="0.2 0.2 0.2" castshadow="true"/>
+    <light name="fill" pos="-2.5 -2.0 3.0" dir="0.4 0.35 -0.8" directional="true"
+           diffuse="0.25 0.25 0.28" castshadow="false"/>
+    <geom name="floor" type="plane" pos="0 0 -2.6" size="12 12 0.1" material="ground"
+          contype="0" conaffinity="0"/>
+
+    <!-- The mount: decorative, and offset to y = +0.34 so it sits BEHIND the plane the
+         arm swings in. On the axis it occupied exactly the same space as the hanging
+         arm and hid it completely in every frame where the pendulum was near rest. -->
+    <geom name="post" type="capsule" fromto="0 0.34 -2.6 0 0.34 0.42" size="0.05"
+          material="hub" contype="0" conaffinity="0"/>
+    <geom name="bracket" type="capsule" fromto="0 0.34 0 0 0.10 0" size="0.045"
+          material="hub" contype="0" conaffinity="0"/>
+    <geom name="hub" type="sphere" pos="0 0.06 0" size="0.075" material="hub"
+          contype="0" conaffinity="0"/>
+
+    <body name="upper_arm" pos="0 0 0">
+      <joint name="shoulder" type="hinge" axis="0 -1 0" pos="0 0 0" limited="false"
+             damping="0" frictionloss="0"/>
+      <geom name="upper_link" type="capsule" fromto="0 0 0 0 0 -1" size="0.052"
+            material="upper" mass="0" contype="0" conaffinity="0"/>
+      <!-- m = 1 at lc = 0.5 along the link, with I = 1 about the y axis -->
+      <inertial pos="0 0 -0.5" mass="1" diaginertia="1 1 1"/>
+
+      <body name="lower_arm" pos="0 0 -1">
+        <joint name="elbow" type="hinge" axis="0 -1 0" pos="0 0 0" limited="false"
+               damping="0" frictionloss="0"/>
+        <geom name="elbow_hub" type="sphere" pos="0 0 0" size="0.068" material="hub"
+              mass="0" contype="0" conaffinity="0"/>
+        <geom name="lower_link" type="capsule" fromto="0 0 0 0 0 -1" size="0.048"
+              material="lower" mass="0" contype="0" conaffinity="0"/>
+        <geom name="tip" type="sphere" pos="0 0 -1" size="0.075" material="lower"
+              mass="0" contype="0" conaffinity="0"/>
+        <inertial pos="0 0 -0.5" mass="1" diaginertia="1 1 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- Two control inputs, in the order the environment's action uses:
+         actuator 0 -> shoulder, "the top of the first pole"
+         actuator 1 -> elbow,    "the top of the second pole"
+       Present so the model is complete and inspectable; nothing steps it. -->
+  <actuator>
+    <motor name="tau_shoulder" joint="shoulder" gear="1" ctrllimited="false"/>
+    <motor name="tau_elbow"    joint="elbow"    gear="1" ctrllimited="false"/>
+  </actuator>
+
+  <sensor>
+    <jointpos joint="shoulder"/>
+    <jointpos joint="elbow"/>
+  </sensor>
+</mujoco>
