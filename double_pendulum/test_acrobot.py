@@ -368,6 +368,103 @@ def test_worker_registrar_survives_pickling():
     assert isinstance(pickle.loads(pickle.dumps(WorkerRegistrar())), WorkerRegistrar)
 
 
+# ---- the Gymnasium-facing surface -----------------------------------------------------
+def test_gym_make_accepts_keyword_arguments():
+    '''`gym.make(id, tau_max=2.0)` is what a Gymnasium user writes.
+
+    The env takes an RLlib-style config dict, and the ids are registered with one already
+    bound, so keyword arguments have to merge over it rather than collide with it. This
+    used to raise TypeError for EVERY keyword, render_mode included.
+    '''
+    import gymnasium as gym
+    import double_pendulum  # noqa: F401
+
+    env = gym.make('DoublePendulum-v0', tau_max=2.0).unwrapped
+    assert env.tau_max == 2.0, env.tau_max
+    assert env.action_space.high[0] == 2.0, env.action_space
+    # the id's own config still applies where the caller said nothing
+    assert env.actuated == 'both' and env.reset_mode == 'wide'
+
+    one = gym.make('Acrobot-continuous-v0', actuated='elbow', max_episode_steps=50)
+    assert one.unwrapped.act_dim == 1
+
+
+def test_unknown_keyword_argument_is_refused():
+    '''A typo at a gym.make call must not silently fall back to the default.'''
+    try:
+        DoublePendulumEnv(tau_maxx=2.0)
+    except TypeError as e:
+        assert 'tau_maxx' in str(e), e
+    else:
+        raise AssertionError('a misspelled keyword was accepted')
+    # but an unknown key inside env_config is tolerated: parc_rl puts its own there
+    DoublePendulumEnv({'some_parc_rl_bookkeeping': object()})
+
+
+def test_render_mode_is_validated():
+    for bad in ('opengl', 'rgb', 'human_fast'):
+        try:
+            DoublePendulumEnv(render_mode=bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('render_mode=%r was accepted' % bad)
+    assert DoublePendulumEnv().render_mode is None
+
+
+def test_render_rgb_array():
+    '''rgb_array must give a real frame, and a different one once the arm has moved.'''
+    try:
+        import matplotlib  # noqa: F401
+    except ImportError:
+        print('   (skipped: matplotlib not installed)')
+        return
+    env = DoublePendulumEnv({'reset_mode': 'hanging'}, render_mode='rgb_array')
+    env.reset(seed=0)
+    a = env.render()
+    assert a.ndim == 3 and a.shape[2] == 3 and a.dtype == np.uint8, (a.shape, a.dtype)
+    assert a.min() < 128 and a.max() > 200, 'frame looks blank'
+    env.set_state([np.pi, 0.0], [0.0, 0.0])
+    b = env.render()
+    assert not np.array_equal(a, b), 'the frame did not change when the arm did'
+    env.close()
+    # metadata must describe what render() actually does, and track dt
+    assert 'rgb_array' in DoublePendulumEnv.metadata['render_modes']
+    assert DoublePendulumEnv({'dt': 0.02}).metadata['render_fps'] == 50
+
+
+def test_qdt_noise_is_honoured_in_wide_resets():
+    '''Regression: the hanging draw inside reset_mode=wide used q_noise for VELOCITIES.
+
+    Invisible at the defaults, where q_noise == qdt_noise == 0.05, so nothing caught it.
+    '''
+    env = DoublePendulumEnv({'reset_mode': 'wide', 'hanging_frac': 1.0,
+                             'q_noise': 0.001, 'qdt_noise': 5.0})
+    worst = max(abs(env.reset(seed=s)[0][4:6]).max() for s in range(200))
+    assert worst > 5.0, 'qdt_noise=5.0 produced |qdt| of at most %.4f' % worst
+    assert max(abs(env.reset(seed=s)[0][:4] - [1, 0, 1, 0]).max()
+               for s in range(50)) < 0.01, 'q_noise leaked into the angles'
+
+
+def test_observation_stays_inside_its_space():
+    '''Including the blow-up step, whose velocity is by definition past qdt_limit.'''
+    env = DoublePendulumEnv({'reset_mode': 'wide', 'qdt_limit': 3.0, 'tau_max': 50.0,
+                             'actuated': 'both', 'max_episode_steps': 400})
+    rng = np.random.default_rng(0)
+    terminated_at_least_once = False
+    for ep in range(25):
+        obs, _ = env.reset(seed=ep)
+        assert env.observation_space.contains(obs), obs
+        for _ in range(400):
+            obs, _r, term, trunc, _i = env.step(rng.uniform(-50, 50, 2))
+            assert env.observation_space.contains(obs), obs
+            if term:
+                terminated_at_least_once = True
+            if term or trunc:
+                break
+    assert terminated_at_least_once, 'the blow-up path was never exercised'
+
+
 if __name__ == '__main__':
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith('test_') and callable(f)]

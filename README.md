@@ -22,6 +22,28 @@ obs, info = env.reset(seed=0)
 obs, reward, terminated, truncated, info = env.step([0.5, -0.5])
 ```
 
+## Rendering
+
+```python
+env = gym.make("DoublePendulum-v0", render_mode="rgb_array")
+env.reset(seed=0)
+frame = env.render()                       # (460, 460, 3) uint8
+```
+
+`render_modes` are `rgb_array` and `human`. Rendering needs matplotlib, which is an
+optional dependency: `pip install "gym-double-pendulum[render]"`. The arm is drawn by the same function
+that draws the figures in this README, so what `render()` returns cannot drift away from
+them.
+
+Any environment parameter can be passed at `gym.make`, overriding the id's own setting:
+
+```python
+gym.make("DoublePendulum-v0", tau_max=2.0, reset_mode="hanging", dt=0.02)
+```
+
+A misspelled keyword raises `TypeError` rather than silently leaving the default in place.
+The whole set is in `double_pendulum.DEFAULTS`.
+
 **The `import double_pendulum` line is required**, and importing it is what registers the
 ids. The package also declares a `gymnasium.envs` entry point, which made the ids appear
 with no import at all on Gymnasium <= 0.29; Gymnasium 1.x removed that plugin loader, so
@@ -72,7 +94,7 @@ Run `python -m double_pendulum.calibrate` to reproduce the measurement.
 ## Tests
 
 ```bash
-python -m double_pendulum.test_acrobot      # 23 tests, no pytest required
+python -m double_pendulum.test_acrobot      # 29 tests, no pytest required
 ```
 
 The load-bearing one is unforced energy conservation: it is the check that the mass

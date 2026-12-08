@@ -4,24 +4,24 @@ Three things worth seeing, each its own `--mode`:
 
     chaos      two arms released from starts 1e-3 rad apart, unforced. They track each
                other for a second or so and then separate completely. This is the single
-               most important fact about this plant: it is why `model_horizon.py` shows
-               the surrogate's error climbing to 0.98 by 1000 steps, and why no amount of
-               data would fix that. Nothing is learned here -- it is the SIMULATOR against
-               ITSELF, so the divergence is the system's, not a model's.
+               most important fact about this plant, and it is why open-loop error of
+               ANY learned model of it climbs to the no-better-than-the-mean level within
+               about 1000 steps, however much data it was given. Nothing is learned here
+               -- it is the SIMULATOR against ITSELF, so the divergence is the system's,
+               not a model's.
 
-    random     random elbow torque from the hanging start, the policy parc_rl fills its
-               off-policy buffer with. The arm barely moves. This is finding 1 of
-               calibrate.py made visible: the buffer this produces has never seen the arm
+    random     random torque from the hanging start -- the policy an off-policy buffer
+               is typically filled with. The arm barely moves. This is finding 1 of
+               calibrate.py made visible: the data this produces has never seen the arm
                above horizontal.
 
-    wide       random torque from the `reset_mode: wide` distribution the configs
-               actually use, for contrast with `random`.
+    wide       random torque from the `reset_mode: wide` distribution, for contrast.
 
     python double_pendulum/render.py                      # all three
     python double_pendulum/render.py --mode chaos --steps 1500
 
-The GIF convention matches the rest of the repo (imageio, fps 20, every 5th frame), so
-these sit alongside the cart-pole's swing_up.gif without a second set of conventions.
+imageio, fps 20, every 5th frame. For the environment's own `render()`, which draws the
+same arm through `draw_arm` below, see `env.py`.
 '''
 import argparse
 import os
@@ -30,10 +30,6 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import matplotlib                                      # noqa: E402
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt                        # noqa: E402
 
 from double_pendulum.acrobot import (ACROBOT_PROPERTIES, energy, rk4_step,  # noqa: E402
                                      tip_xy, unpack)
@@ -51,19 +47,44 @@ def _joints(q, l1, l2):
     return np.array([[0.0, 0.0], [ex, ey], [tx, ty]])
 
 
-def _frame(fig, ax, states, l1, l2, trails, title, subtitle, colors, hud=''):
-    '''Draw one frame and return it as an RGB array.'''
+def setup_axes(ax, reach, horizon=True):
+    '''The common frame: square, unlabelled, pivot marked.'''
     ax.clear()
-    reach = l1 + l2
     ax.set_xlim(-reach * 1.18, reach * 1.18)
     ax.set_ylim(-reach * 1.18, reach * 1.18)
     ax.set_aspect('equal')
     ax.axis('off')
-
-    # the horizon: above this line the tip counts as "up", which is what the task is about
-    ax.axhline(0.0, color=GRID, lw=1.2, zorder=0)
-    ax.text(reach * 1.16, 0.04, 'horizon', fontsize=7.5, color=GRID, ha='right', va='bottom')
+    if horizon:
+        # above this line the tip counts as "up", which is what the task is about
+        ax.axhline(0.0, color=GRID, lw=1.2, zorder=0)
+        ax.text(reach * 1.16, 0.04, 'horizon', fontsize=7.5, color=GRID,
+                ha='right', va='bottom')
     ax.plot([0], [0], 'o', ms=7, color=MUTED, zorder=5)          # the fixed pivot
+
+
+def draw_arm(ax, q, l1, l2, color=ARM_A, lw=4.0, alpha=1.0, zorder=3, trail=None,
+             elbow_ms=6.0, tip_ms=9.0):
+    '''Draw one arm at angles `q`.
+
+    The single definition of what the arm looks like: `_frame` below uses it for the GIFs
+    and `DoublePendulumEnv.render` uses it for `rgb_array`/`human`, so the environment's
+    own rendering cannot drift away from the figures in the README.
+    '''
+    if trail is not None and len(trail) > 1:
+        t = np.array(trail)
+        ax.plot(t[:, 0], t[:, 1], '-', lw=1.2, color=color, alpha=.35, zorder=1)
+    p = _joints(q, l1, l2)
+    ax.plot(p[:, 0], p[:, 1], '-', lw=lw, color=color, zorder=zorder, alpha=alpha,
+            solid_capstyle='round')
+    ax.plot(p[1, 0], p[1, 1], 'o', ms=elbow_ms, color=color, zorder=zorder + 1)
+    ax.plot(p[2, 0], p[2, 1], 'o', ms=tip_ms, color=color, zorder=zorder + 1,
+            markeredgecolor='white', markeredgewidth=1.3)
+    return p
+
+
+def _frame(fig, ax, states, l1, l2, trails, title, subtitle, colors, hud=''):
+    '''Draw one GIF frame and return it as an RGB array.'''
+    setup_axes(ax, l1 + l2)
 
     # The second arm is drawn thinner and semi-transparent on top of the first, so that
     # while the two coincide BOTH are visible -- otherwise the later one hides the earlier
@@ -71,15 +92,8 @@ def _frame(fig, ax, states, l1, l2, trails, title, subtitle, colors, hud=''):
     n = len(states)
     for i, ((q, _qd), trail, c) in enumerate(zip(states, trails, colors)):
         lw, alpha = (4.0, 1.0) if (n == 1 or i == 0) else (2.0, 0.85)
-        if len(trail) > 1:
-            t = np.array(trail)
-            ax.plot(t[:, 0], t[:, 1], '-', lw=1.2, color=c, alpha=.35, zorder=1)
-        p = _joints(q, l1, l2)
-        ax.plot(p[:, 0], p[:, 1], '-', lw=lw, color=c, zorder=3 + i, alpha=alpha,
-                solid_capstyle='round')
-        ax.plot(p[1, 0], p[1, 1], 'o', ms=6 - 1.5 * i, color=c, zorder=4 + i)  # elbow
-        ax.plot(p[2, 0], p[2, 1], 'o', ms=9 - 2 * i, color=c, zorder=4 + i,
-                markeredgecolor='white', markeredgewidth=1.3)
+        draw_arm(ax, q, l1, l2, color=c, lw=lw, alpha=alpha, zorder=3 + i, trail=trail,
+                 elbow_ms=6 - 1.5 * i, tip_ms=9 - 2 * i)
 
     ax.set_title(title, fontsize=11, color=INK, fontweight='bold', loc='left', pad=36)
     # wrapped by hand: a single line overruns the frame and matplotlib will not wrap it
@@ -138,12 +152,12 @@ def rollout(mode, steps, dt=0.01, tau_max=1.0, seed=0, actuated='both',
     if mode == 'random':
         return ([seq], 'Random torque, hanging start, %d actuator%s'
                 % (n_act, plural),
-                ('the policy parc_rl fills its off-policy buffer with:',
+                ('the policy an off-policy buffer is typically filled with:',
                  'the arm never once leaves the bottom of its swing'),
                 [ARM_A])
     return ([seq], 'Random torque, wide reset, %d actuator%s'
             % (n_act, plural),
-            ('what the configs actually collect, after reset_mode: wide --',
+            ('what reset_mode: wide collects instead --',
              'every reset is a fresh pose, so the buffer spans the state space'),
             [ARM_A])
 
@@ -151,6 +165,9 @@ def rollout(mode, steps, dt=0.01, tau_max=1.0, seed=0, actuated='both',
 def make_gif(mode, out_path, steps=1200, every=5, fps=20, seed=0, dpi=70,
              actuated='both'):
     import imageio.v2 as imageio
+    import matplotlib
+    matplotlib.use('Agg')                 # chosen here, not on import: see the top
+    import matplotlib.pyplot as plt
 
     seqs, title, subtitle, colors = rollout(mode, steps, seed=seed, actuated=actuated)
     _m1, _m2, l1, l2, _lc1, _lc2, _I1, _I2 = unpack(ACROBOT_PROPERTIES)

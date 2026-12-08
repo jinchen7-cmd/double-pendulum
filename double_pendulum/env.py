@@ -1,64 +1,74 @@
-'''`AcrobotEnv` -- underactuated double-pendulum swing-up as a Gymnasium environment.
+'''`DoublePendulumEnv` -- planar double pendulum under gravity, as a Gymnasium env.
 
-Two links hang from a fixed pivot. A torque may be applied at the joint between them and
-NONE at the pivot, so the controller cannot simply lift the arm: the torque available is
-about a fifth of the gravitational torque at the elbow when the arm is horizontal, and the
-swing-up consists of pumping energy in over several passes and then catching the arm at
-the top. Posed here as an MDP so Ensemble PARC-RL can be pointed at it: PPO trains
-entirely inside the learned reservoir surrogate, and only the surrogate ever sees a model
-of the plant.
+Two links hang from a fixed pivot. WHICH JOINTS TAKE A TORQUE is a config key, so one
+class is three classic systems:
+
+    actuated='both'       a torque at each joint         fully actuated -- the DEFAULT
+    actuated='elbow'      torque at the elbow only       the ACROBOT (Spong 1994)
+    actuated='shoulder'   torque at the shoulder only    the PENDUBOT
 
     observation (6)   [cos q1, sin q1, cos q2, sin q2, dq1, dq2]
-    action (1)        elbow torque, clipped to +/- tau_max
-    reward            upright * small_control * small_velocity   (reward.py)
+    action            one torque per actuated joint, clipped to +/- tau_max
+    reward            upright * small_control * small_velocity, in [0, 1]  (reward.py)
     episode           max_episode_steps steps of dt, terminating early only on blow-up
+
+q1 is measured from the DOWNWARD vertical and q2 relative to link 1, so (0, 0) is hanging
+at rest and (pi, 0) is balanced upright.
+
+The underactuated cases are the hard ones. At tau_max = 1.0 the available torque is about
+a fifth of the gravitational torque at the elbow with the arm horizontal, so the
+controller cannot simply lift the arm: the swing-up is pumping energy in over several
+passes and then catching the arm at the top. `actuated='both'` can lift it directly, and
+is the easier task on purpose -- it is the one with two control inputs.
 
 Why the observation looks like that:
 
-* Angles are carried as (cos, sin). The joints have no stops, so q wraps; a ridge readout
-  fitted to a wrapping quantity would spend its capacity on the jump at +/-pi. The pairs
-  are projected back onto the unit circle after every surrogate step by `project_acrobot`.
+* Angles are carried as (cos, sin). The joints have no stops, so q wraps; a model fitted
+  to a wrapping quantity would spend its capacity on the jump at +/-pi. The pairs are
+  projected back onto the unit circle after every learned-model step by `project_acrobot`
+  (callbacks.py).
 * The tip height is NOT in the observation, although it is what the reward pays for. It is
   an exact function of the four angle components (reward.py), so including it would add a
-  fifth dependent channel for the surrogate to predict and to get inconsistent with the
-  other four.
+  fifth dependent channel for a model to predict and to get inconsistent with the other
+  four.
 
 RESET DISTRIBUTION -- the one deliberate departure from the textbook task
 -------------------------------------------------------------------------
-The textbook acrobot starts hanging at rest. This environment defaults to `reset_mode:
-wide`, which draws q1 and q2 uniformly from the whole circle, and that choice is forced by
-how parc_rl collects data, not by taste.
+The textbook start is hanging at rest. This environment defaults to `reset_mode: wide`,
+which draws q1 and q2 uniformly from the whole circle, and that choice is forced by
+measurement rather than taste.
 
-parc_rl fills its off-policy buffer by driving the real plant with RANDOM torques. On this
-plant that policy explores nothing: measured over 8000 collection steps from the hanging
-start (`calibrate.py`), the normalised tip height stays inside [-1.00, -0.99] and |q1|
-never exceeds 0.03*pi. Uncorrelated torque at 100 Hz does no net work on a pendulum -- it
-averages out well below the resonance the swing-up has to excite. Temporally correlated
-(Ornstein-Uhlenbeck) torque does better, reaching height -0.67, and still never once gets
-the arm above horizontal. Even a 4x stronger elbow does not.
+Filling a buffer by driving the plant with RANDOM torques explores nothing here: measured
+over 8000 steps from the hanging start (`calibrate.py`), the normalised tip height stays
+inside [-1.00, -0.99] and |q1| never exceeds 0.03*pi. Uncorrelated torque at 100 Hz does
+no net work on a pendulum -- it averages out well below the resonance the swing-up has to
+excite. Temporally correlated (Ornstein-Uhlenbeck) torque does better, reaching height
+-0.67, and still never once gets the arm above horizontal. Neither a second actuator nor
+a 4x stronger one changes it.
 
-A surrogate fitted on that buffer has never seen the half of the state space the task is
-about, so PPO trained inside it would be optimising a model that is pure extrapolation
-exactly where the reward lives. Drawing resets from the whole circle puts 32% of collected
-samples above the horizon and covers the full energy range.
+A model fitted on that data has never seen the half of the state space the task is about,
+so a policy trained inside it would be optimising pure extrapolation exactly where the
+reward lives. Drawing resets from the whole circle puts 32% of collected samples above the
+horizon and covers the full energy range.
 
 This is "exploring starts" (Sutton & Barto), and it IS a change to the task: it hands the
 learner states it would otherwise have to earn. It must therefore be reported, never
-quietly assumed, and the swing-up proper -- from hanging, at rest -- is scored separately
-with `reset_mode: hanging` by the report script. A number from the wide distribution is
-not a swing-up result and should not be presented as one.
+quietly assumed. The swing-up proper -- from hanging, at rest -- is `reset_mode: hanging`,
+registered separately as `DoublePendulumSwingup-v0`. A number from the wide distribution
+is not a swing-up result and should not be presented as one.
 
-WHY THIS IS A HARDER TEST THAN THE CART-POLE
---------------------------------------------
-The cart-pole swing-up is not chaotic; this is. Two nearby states diverge exponentially, so
-open-loop surrogate error grows on a timescale set by the system itself rather than by the
-model's accuracy, and the rollout length that remains honest is correspondingly short.
-`model_horizon.py` measures where that limit falls before any training is committed, and
-the surrogate rollout length in the configs is set from it -- not guessed.
+THIS PLANT IS CHAOTIC
+---------------------
+Two nearby states diverge exponentially: from q = (2.5, 0.5), a 0.001 rad perturbation
+grows to 2.39 rad in 12 s. Open-loop error of ANY learned model of it therefore climbs to
+the no-better-than-predicting-the-mean level within roughly 1000 steps, however much data
+it was given -- the limit is set by the system, not by the model. Anything that rolls a
+learned model forward here should measure that horizon rather than assume one.
 
-Everything is configured through one dict, the way parc_rl's other environments are:
+Two calling conventions, both supported:
 
-    AcrobotEnv({'tau_max': 1.0, 'max_episode_steps': 1000})
+    DoublePendulumEnv({'tau_max': 1.0})                # one config dict (RLlib style)
+    gym.make('DoublePendulum-v0', tau_max=1.0)         # keyword arguments
 '''
 import gymnasium as gym
 import numpy as np
@@ -102,13 +112,27 @@ DEFAULTS = {
 class DoublePendulumEnv(gym.Env):
     '''Planar double pendulum under gravity, with a configurable set of actuated joints.'''
 
-    metadata = {'render_modes': []}
+    #: render_fps is replaced per instance in __init__, because dt is configurable.
+    metadata = {'render_modes': ['rgb_array', 'human'], 'render_fps': 100}
 
-    def __init__(self, env_config=None):
+    def __init__(self, env_config=None, render_mode=None, **kwargs):
         c = dict(DEFAULTS)
+        # Two calling conventions, deliberately:
+        #
+        #   DoublePendulumEnv({'tau_max': 2.0})          parc_rl and RLlib pass ONE dict
+        #   gym.make('DoublePendulum-v0', tau_max=2.0)   what a Gymnasium user writes
+        #
+        # env_config is LENIENT about unknown keys: parc_rl copies bookkeeping of its own
+        # into real_env_config (see _register.WorkerRegistrar) and refusing to build on a
+        # key we do not recognise would break that. Keyword arguments are STRICT: someone
+        # who writes tau_maxx=2.0 at a gym.make call must hear about it, not silently get
+        # the default.
         c.update(env_config or {})
-        # parc_rl copies extra bookkeeping into real_env_config; ignore anything unknown
-        # rather than refusing to build, but keep the resolved config for the record.
+        unknown = sorted(set(kwargs) - set(DEFAULTS))
+        if unknown:
+            raise TypeError('unknown keyword argument(s): %s. Valid ones are %s'
+                            % (', '.join(unknown), ', '.join(sorted(DEFAULTS))))
+        c.update(kwargs)
         self.config = c
 
         self.properties = (ACROBOT_PROPERTIES if c['properties'] is None
@@ -140,11 +164,31 @@ class DoublePendulumEnv(gym.Env):
                             'vel_margin': float(c['vel_margin']),
                             'ctrl_cost': float(c['ctrl_cost'])}
 
-        obs_high = np.array([1.0, 1.0, 1.0, 1.0, self.qdt_limit, self.qdt_limit],
-                            dtype=np.float64)
+        # The velocity bounds are infinite rather than qdt_limit. The step that trips the
+        # blow-up test is itself returned to the caller, and its velocity is by definition
+        # just PAST qdt_limit -- so a finite bound here would declare a space that the
+        # environment's own last observation falls outside of, which wrappers are entitled
+        # to rely on. qdt_limit stays what it was: the termination rule, not a clamp.
+        #
+        # Gymnasium's env_checker warns that an infinite bound is "probably too low/high".
+        # That warning is expected here and is not a defect: every MuJoCo environment in
+        # Gymnasium itself trips it. The alternative, which Acrobot-v1 and Pendulum-v1
+        # take, is to CLIP the velocity into the declared range as part of the dynamics --
+        # and clipping velocity injects or removes energy, which would break the energy
+        # conservation this plant is checked by (test_energy_is_conserved).
+        obs_high = np.array([1.0, 1.0, 1.0, 1.0, np.inf, np.inf], dtype=np.float64)
         self.observation_space = spaces.Box(-obs_high, obs_high, dtype=np.float64)
         self.action_space = spaces.Box(-self.tau_max, self.tau_max,
                                        shape=(self.act_dim,), dtype=np.float64)
+
+        if render_mode is not None and render_mode not in self.metadata['render_modes']:
+            raise ValueError('render_mode must be None or one of %s, got %r'
+                             % (self.metadata['render_modes'], render_mode))
+        self.render_mode = render_mode
+        self.metadata = dict(type(self).metadata)
+        self.metadata['render_fps'] = max(1, int(round(1.0 / self.dt)))
+        self._fig = self._ax = self._canvas = None
+        self._trail = []
 
         self.q = np.zeros(2)
         self.qdt = np.zeros(2)
@@ -176,7 +220,7 @@ class DoublePendulumEnv(gym.Env):
             # episode begins in -- the measured share of samples below E = -17 goes from
             # 0.015 to 0.26 by mixing it in. See calibrate.py.
             self.q = wrap(rng.normal(0.0, self.q_noise, 2))
-            self.qdt = rng.normal(0.0, self.q_noise, 2)
+            self.qdt = rng.normal(0.0, self.qdt_noise, 2)
         else:
             # Exploring starts. Angles over the whole circle; velocities uniform on a range
             # chosen by measurement, not guess: U(-2, 2) keeps 93% of draws inside the
@@ -186,6 +230,9 @@ class DoublePendulumEnv(gym.Env):
             # the episode would immediately terminate from.
             self.q = rng.uniform(-np.pi, np.pi, 2)
             self.qdt = rng.uniform(-self.wide_qdt, self.wide_qdt, 2)
+        self._trail = []
+        if self.render_mode == 'human':
+            self.render()
         return self._obs(), {}
 
     def step(self, action):
@@ -216,7 +263,76 @@ class DoublePendulumEnv(gym.Env):
                 'energy': energy(self.q, self.qdt, self.properties, self.gravity),
                 'energy_target': upright_energy(self.properties, self.gravity),
                 'tau': tau.copy(), 'q2dt': np.asarray(q2dt).copy()}
+        if self.render_mode == 'human':
+            self.render()
         return obs, float(reward), terminated, truncated, info
+
+    # ---- rendering -------------------------------------------------------------------
+    # The arm is drawn by `render.draw_arm`, the same function the README's GIFs use, so
+    # what `render()` returns cannot drift away from the published figures. matplotlib is
+    # an OPTIONAL dependency: it is imported here, on the first frame, and never at import
+    # time, so the plant itself keeps needing only numpy and gymnasium.
+
+    def _ensure_figure(self):
+        if self._fig is not None:
+            return
+        try:
+            from matplotlib.figure import Figure
+        except ImportError:
+            raise ImportError(
+                'rendering needs matplotlib, which is an optional dependency of this '
+                'package. Install it with:  pip install "gym-double-pendulum[render]"')
+        if self.render_mode == 'human':
+            import matplotlib.pyplot as plt
+            plt.ion()
+            self._fig, self._ax = plt.subplots(figsize=(4.6, 4.6), dpi=100)
+        else:
+            # rgb_array goes straight to an Agg canvas and never touches pyplot, so
+            # rendering a frame cannot open a window, and cannot disturb a backend the
+            # caller chose for themselves.
+            from matplotlib.backends.backend_agg import FigureCanvasAgg
+            self._fig = Figure(figsize=(4.6, 4.6), dpi=100)
+            FigureCanvasAgg(self._fig)
+            self._ax = self._fig.add_subplot(111)
+        self._canvas = self._fig.canvas
+        self._fig.patch.set_facecolor('white')
+        self._fig.subplots_adjust(left=.02, right=.98, top=.93, bottom=.02)
+
+    def render(self):
+        """One frame: an (H, W, 3) uint8 array for 'rgb_array', None for 'human'."""
+        if self.render_mode is None:
+            gym.logger.warn(
+                'render() called with render_mode=None, so there is nothing to draw. '
+                'Pass it at construction: gym.make(env_id, render_mode="rgb_array").')
+            return None
+
+        from double_pendulum.render import ARM_A, MUTED, draw_arm, setup_axes
+
+        self._ensure_figure()
+        reach = self.l1 + self.l2
+        self._trail.append(tip_xy(self.q[0], self.q[1], self.l1, self.l2))
+        if len(self._trail) > 60:            # a fading tail, not the whole history
+            self._trail.pop(0)
+        setup_axes(self._ax, reach)
+        draw_arm(self._ax, self.q, self.l1, self.l2, color=ARM_A, trail=self._trail)
+        self._ax.text(0.5, 1.005,
+                      't = %5.2f s    tip height = %+.2f  (+1 = inverted)'
+                      % (self.n_episode_steps * self.dt, self.tip_height() / reach),
+                      transform=self._ax.transAxes, fontsize=8.6, color=MUTED,
+                      ha='center', va='bottom', family='monospace')
+        self._canvas.draw()
+
+        if self.render_mode == 'human':
+            import matplotlib.pyplot as plt
+            plt.pause(1.0 / self.metadata['render_fps'])
+            return None
+        return np.asarray(self._canvas.buffer_rgba())[:, :, :3].copy()
+
+    def close(self):
+        if self._fig is not None and self.render_mode == 'human':
+            import matplotlib.pyplot as plt
+            plt.close(self._fig)
+        self._fig = self._ax = self._canvas = None
 
     # ---- helpers ---------------------------------------------------------------------
     def set_state(self, q, qdt):

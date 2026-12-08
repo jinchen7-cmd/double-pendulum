@@ -1,21 +1,31 @@
-'''Underactuated double-pendulum (acrobot) swing-up environment for Ensemble PARC-RL.
+'''Planar double pendulum under gravity, as a Gymnasium environment.
 
-The classic benchmark of Spong (1994) and Sutton & Barto (1998): two links hanging from a
-fixed pivot, a torque at the joint between them and none at the pivot, the task being to
-swing the tip above the pivot. Posed as a Gymnasium environment so the RC-RL method in
-this repository can be pointed at it.
+Which joints take a torque is a config key, so one implementation covers three classic
+systems: the fully actuated arm (a torque at each joint), the ACROBOT of Spong (1994) and
+Sutton & Barto (1998) with a torque at the elbow only, and the PENDUBOT with a torque at
+the shoulder only. The task is to swing the tip above the pivot and hold it there.
 
-It is the first CHAOTIC plant in this repo. The cart-pole swing-up and the two-link
-tracking arm are both well behaved; here nearby states separate exponentially, which puts
-a hard ceiling on how far a learned surrogate can be rolled out before PPO is optimising
-fiction. That ceiling is measured by `model_horizon.py` and the configs are built from the
-measurement.
+    import gymnasium as gym
+    import double_pendulum                      # this import registers the ids
 
-Importing this package registers the environment, its reward and its state projection with
-parc_rl (see `_register.py`); nothing in `parc_rl/` is modified.
+    env = gym.make('DoublePendulum-v0')         # 2 torques, exploring starts
+    env = gym.make('DoublePendulumSwingup-v0')  # 2 torques, textbook hanging start
+    env = gym.make('Acrobot-continuous-v0')     # 1 torque at the elbow
+    env = gym.make('Pendubot-continuous-v0')    # 1 torque at the shoulder
 
-    from double_pendulum import AcrobotEnv
-    env = AcrobotEnv({'tau_max': 1.0})
+or directly, which is the form a config-driven trainer uses:
+
+    from double_pendulum import DoublePendulumEnv
+    env = DoublePendulumEnv({'tau_max': 1.0, 'actuated': 'elbow'})
+
+The plant is CHAOTIC: from q = (2.5, 0.5) a 0.001 rad perturbation grows to 2.39 rad in
+12 s. Anything that rolls a learned model of it forward should measure how far that stays
+honest rather than assume a horizon; `calibrate.py` measures what a random-torque policy
+explores, which is the other thing worth knowing before training on it. See `env.py`.
+
+Importing this package also installs the environment, its reward and its state projection
+into parc_rl IF parc_rl is present (see `_register.py`); it is an optional dependency and
+nothing in `parc_rl/` is modified.
 '''
 # Import order matters: each module imports the ones above it by submodule path, so the
 # package being half-initialised while this runs is fine as long as nothing jumps ahead.

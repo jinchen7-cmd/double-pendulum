@@ -16,7 +16,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
+          pip install -e ".[render]"
       - name: Tests
         run: python -m double_pendulum.test_acrobot
       - name: The usage the README documents
@@ -37,6 +37,6 @@ jobs:
           from gymnasium.utils.env_checker import check_env
           import double_pendulum
           for env_id in double_pendulum.GYM_IDS:
-              check_env(gym.make(env_id).unwrapped, skip_render_check=True)
+              check_env(gym.make(env_id, render_mode="rgb_array").unwrapped)
               print(env_id, "OK")
           PY
