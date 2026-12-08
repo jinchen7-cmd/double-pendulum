@@ -40,16 +40,17 @@ measurement rather than taste.
 
 Filling a buffer by driving the plant with RANDOM torques explores nothing here: measured
 over 8000 steps from the hanging start (`calibrate.py`), the normalised tip height stays
-inside [-1.00, -0.99] and |q1| never exceeds 0.03*pi. Uncorrelated torque at 100 Hz does
+inside [-1.00, -0.98] and |q1| never exceeds 0.04*pi. Uncorrelated torque at 100 Hz does
 no net work on a pendulum -- it averages out well below the resonance the swing-up has to
 excite. Temporally correlated (Ornstein-Uhlenbeck) torque does better, reaching height
--0.67, and still never once gets the arm above horizontal. Neither a second actuator nor
+-0.74, and still never once gets the arm above horizontal. Neither a second actuator nor
 a 4x stronger one changes it.
 
 A model fitted on that data has never seen the half of the state space the task is about,
 so a policy trained inside it would be optimising pure extrapolation exactly where the
-reward lives. Drawing resets from the whole circle puts 32% of collected samples above the
-horizon and covers the full energy range.
+reward lives. Drawing resets from the whole circle puts 23% of collected samples above the
+horizon and covers the full energy range. (Every figure in this paragraph is what
+`calibrate.py` prints; run it rather than trusting this comment.)
 
 This is "exploring starts" (Sutton & Barto), and it IS a change to the task: it hands the
 learner states it would otherwise have to earn. It must therefore be reported, never

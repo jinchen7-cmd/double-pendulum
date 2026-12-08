@@ -7,4 +7,8 @@ dist/
 venv/
 .pytest_cache/
 .DS_Store
+
+# Renders are build output and do not belong in the history -- except the one the README
+# shows, which make_package.py generates and which must be committed or the image 404s.
 *.gif
+!docs/*.gif

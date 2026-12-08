@@ -40,12 +40,16 @@ convention does not touch them -- only G, which is written here.
 
 INTEGRATOR
 ----------
-RK4, not the explicit Euler of tracking_arm/arm.py. The acrobot is chaotic, and explicit
-Euler injects energy: under it an unforced pendulum spins up on its own, which would hand
-the controller free energy that the real system does not supply, and would teach the
-surrogate dynamics that are not the plant's. Measured over 10 s from a large-amplitude
-chaotic start at dt = 0.01, energy drift is 1.5e-6 under RK4 against 7.4e-1 under explicit
-Euler -- five orders of magnitude. `test_acrobot.py` pins the RK4 figure.
+RK4. The acrobot is chaotic and Euler injects energy: under it an unforced pendulum spins
+up on its own, which would hand the controller free energy the real system does not
+supply, and would teach any learned model dynamics that are not the plant's. Measured over
+10 s from a large-amplitude chaotic start at dt = 0.01, energy drift is
+
+    1.5e-6     RK4                     (pinned by test_acrobot.py)
+    7.4e-1     semi-implicit Euler
+    7.3e+0     explicit Euler
+
+so RK4 is six to seven orders of magnitude better than either.
 '''
 import numpy as np
 

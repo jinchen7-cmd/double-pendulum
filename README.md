@@ -3,6 +3,12 @@
 A planar double pendulum under gravity, as a Gymnasium environment, with a configurable
 set of actuated joints. Needs only `numpy` and `gymnasium`.
 
+![two runs 0.001 rad apart, separating](docs/chaos.gif)
+
+*Two identical arms released 0.001 rad apart, with no torque. Same simulator, same energy
+-- the divergence is the plant itself, not a model of it. It is why a learned model of
+this system has a short honest horizon however much data it is given.*
+
 ## Install
 
 ```bash
@@ -71,8 +77,9 @@ because the joints have no stops.
 ## Dynamics
 
 `H(q2) qddot + C(q, qdot) + G(q) = tau`, integrated with RK4. The implementation is checked
-by unforced energy conservation: drift is **1.5e-6 over 10 s** at `dt = 0.01`, against
-**7.4e-1** for explicit Euler. Euler injects energy into a pendulum, which on a swing-up
+by unforced energy conservation. Drift over 10 s at `dt = 0.01`, from a large-amplitude
+chaotic start, is **1.5e-6** under RK4, against **7.4e-1** under semi-implicit Euler and
+**7.3e+0** under explicit Euler. Euler injects energy into a pendulum, which on a swing-up
 task hands the controller work the real system never supplies.
 
 Parameters are the standard acrobot's (`m = 1`, `l = 1`, `lc = 0.5`, `I = 1`, `g = 9.8`),
