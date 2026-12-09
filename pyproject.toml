@@ -38,8 +38,8 @@ all = ["matplotlib>=3.5", "imageio>=2.9", "mujoco>=2.3"]
 __root__ = "double_pendulum.__init__:register_gym"
 
 [project.urls]
-Homepage = "https://github.com/jinchen7-cmd/gym-double-pendulum"
-Source = "https://github.com/jinchen7-cmd/gym-double-pendulum"
+Homepage = "https://github.com/jinchen7-cmd/double-pendulum"
+Source = "https://github.com/jinchen7-cmd/double-pendulum"
 
 [tool.setuptools]
 packages = ["double_pendulum"]

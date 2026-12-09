@@ -21,7 +21,7 @@ model of this system has a short honest horizon however much data it is given.*
 
 ```bash
 pip install gym-double-pendulum                        # once published to PyPI
-pip install git+https://github.com/jinchen7-cmd/gym-double-pendulum.git            # from source
+pip install git+https://github.com/jinchen7-cmd/double-pendulum.git            # from source
 pip install "gym-double-pendulum[all]"                 # plus the optional renderers
 ```
 

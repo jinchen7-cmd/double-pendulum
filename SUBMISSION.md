@@ -62,10 +62,10 @@ entry goes immediately **after `gym-cellular-automata` and before `Gym-Gridworld
 Insert exactly this, substituting your GitHub user in both URLs if it is not `jinchen7-cmd`:
 
 ```markdown
-- [gym-double-pendulum: Fully actuated and underactuated planar double pendulum](https://github.com/jinchen7-cmd/gym-double-pendulum)
+- [gym-double-pendulum: Fully actuated and underactuated planar double pendulum](https://github.com/jinchen7-cmd/double-pendulum)
 
   ![Gymnasium version dependency](https://img.shields.io/badge/Gymnasium-%3E%3D0.28-blue)
-  ![GitHub stars](https://img.shields.io/github/stars/jinchen7-cmd/gym-double-pendulum)
+  ![GitHub stars](https://img.shields.io/github/stars/jinchen7-cmd/double-pendulum)
 
   A planar double pendulum under gravity with a configurable set of actuated joints,
   giving four environments from one implementation: a fully actuated arm with a
