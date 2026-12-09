@@ -39,12 +39,15 @@ def register():
 
     from double_pendulum.callbacks import project_acrobot
     from double_pendulum.env import AcrobotEnv, DoublePendulumEnv
+    from double_pendulum.npendulum import NPendulumEnv, nlink_reward
     from double_pendulum.reward import acrobot_reward
 
     installed = []
     for module, name, value in ((registry, 'DoublePendulumEnv', DoublePendulumEnv),
                                 (registry, 'AcrobotEnv', AcrobotEnv),
+                                (registry, 'NPendulumEnv', NPendulumEnv),
                                 (reward_fns, 'acrobot_reward', acrobot_reward),
+                                (reward_fns, 'nlink_reward', nlink_reward),
                                 (dynamics_callbacks, 'project_acrobot', project_acrobot)):
         existing = getattr(module, name, None)
         if existing is not None and existing is not value:
@@ -89,6 +92,27 @@ GYM_IDS = {
 }
 
 
+#: The N-link ids. The chain length is a KEYWORD, not part of the id:
+#:
+#:     gym.make('NPendulum-v0')                # 3 links, the id's own default
+#:     gym.make('NPendulum-v0', n_links=7)     # 7 links
+#:
+#: Baking the number into the name would only ever cover the lengths somebody thought to
+#: enumerate, and the point of this environment is that the caller picks. Three is the
+#: id's default because two links already have four ids of their own above.
+#:
+#: No `dt` here on purpose -- NPendulumEnv resolves dt=None to recommended_dt(n_links), so
+#: changing n at the gym.make call also moves the step size to match it.
+NPENDULUM_IDS = {
+    'NPendulum-v0': {'n_links': 3, 'actuated': 'all', 'reset_mode': 'wide'},
+    'NPendulumSwingup-v0': {'n_links': 3, 'actuated': 'all', 'reset_mode': 'hanging'},
+}
+
+#: id table -> the class that serves it.
+_ID_TABLES = ((GYM_IDS, 'double_pendulum.env:DoublePendulumEnv'),
+              (NPENDULUM_IDS, 'double_pendulum.npendulum:NPendulumEnv'))
+
+
 def register_gym(max_episode_steps=1000):
     '''Register the ids above with Gymnasium, so `gym.make(...)` works.
 
@@ -100,12 +124,13 @@ def register_gym(max_episode_steps=1000):
     from gymnasium.envs.registration import register as gym_register, registry
 
     done = []
-    for env_id, cfg in GYM_IDS.items():
+    for table, entry_point in _ID_TABLES:
+      for env_id, cfg in table.items():
         if env_id in registry:
             continue
         gym_register(
             id=env_id,
-            entry_point='double_pendulum.env:DoublePendulumEnv',
+            entry_point=entry_point,
             kwargs={'env_config': dict(cfg)},
             # Gymnasium applies its own TimeLimit on top; the env also truncates itself at
             # max_episode_steps, so the two must agree or the shorter one silently wins.

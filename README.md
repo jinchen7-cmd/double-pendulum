@@ -82,6 +82,32 @@ reward            upright * small_control * small_velocity, in [0, 1]
 hanging at rest and `(pi, 0)` is balanced upright. Angles are carried as `(cos, sin)` pairs
 because the joints have no stops.
 
+## More than two links
+
+The chain length is a parameter. `NPendulumEnv` is the same plant generalised to n links,
+and at n = 2 it reproduces `DoublePendulumEnv` step for step -- the test suite pins the
+dynamics against the hand-written two-link ones to 1e-13 over randomised masses, lengths,
+centres of mass, inertias and gravity.
+
+```python
+env = gym.make("NPendulum-v0", n_links=5)         # five links, every joint driven
+
+from double_pendulum import NPendulumEnv
+env = NPendulumEnv(n_links=5, actuated="tip")     # only the outermost joint
+env = NPendulumEnv(n_links=4, actuated=[0, 2])    # joints 0 and 2
+```
+
+The observation is `3n` -- `cos`/`sin` per joint, then the joint velocities -- and the
+action is one torque per actuated joint. `properties` generalises to `4n` as
+`[m..., l..., lc..., I...]`, which at n = 2 is the `[m1, m2, l1, l2, lc1, lc2, I1, I2]`
+above unchanged.
+
+**The step size is not the two-link one.** Unforced energy drift over 10 s at
+`dt = 0.01` grows with every link -- `9.9e-08` at n = 2, `1.1e-04` at n = 4, `1.8e-02` at
+n = 7 -- so `dt` defaults to `recommended_dt(n)` and an explicit looser value warns. The
+equations are not the problem: halving `dt` cuts the drift about 16x, as a fourth-order
+integrator should.
+
 ## Dynamics
 
 `H(q2) qddot + C(q, qdot) + G(q) = tau`, integrated with RK4. The implementation is checked
@@ -110,6 +136,7 @@ Run `python -m double_pendulum.calibrate` to reproduce the measurement.
 
 ```bash
 python -m double_pendulum.test_acrobot      # 29 tests, no pytest required
+python -m double_pendulum.test_nlink        # 17 more, for the N-link chain
 ```
 
 The load-bearing one is unforced energy conservation: it is the check that the mass

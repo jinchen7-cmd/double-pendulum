@@ -22,6 +22,8 @@ jobs:
           pip install -e ".[render]"
       - name: Tests
         run: python -m double_pendulum.test_acrobot
+      - name: Tests, N-link
+        run: python -m double_pendulum.test_nlink
       - name: The usage the README documents
         run: |
           python - <<'PY'
@@ -31,6 +33,10 @@ jobs:
           obs, info = env.reset(seed=0)
           obs, reward, terminated, truncated, info = env.step([0.5, -0.5])
           assert obs.shape == (6,) and env.action_space.shape == (2,)
+          env = gym.make("NPendulum-v0", n_links=5)
+          obs, info = env.reset(seed=0)
+          obs, reward, terminated, truncated, info = env.step([0.1] * 5)
+          assert obs.shape == (15,) and env.action_space.shape == (5,)
           print("README quickstart OK, gymnasium", gym.__version__)
           PY
       - name: Gymnasium env checker
@@ -39,7 +45,12 @@ jobs:
           import gymnasium as gym
           from gymnasium.utils.env_checker import check_env
           import double_pendulum
-          for env_id in double_pendulum.GYM_IDS:
+          ids = list(double_pendulum.GYM_IDS) + list(double_pendulum.NPENDULUM_IDS)
+          for env_id in ids:
               check_env(gym.make(env_id, render_mode="rgb_array").unwrapped)
               print(env_id, "OK")
+          for n in (1, 4, 6):
+              check_env(gym.make("NPendulum-v0", n_links=n,
+                                 render_mode="rgb_array").unwrapped)
+              print("NPendulum-v0 n_links=%d OK" % n)
           PY
