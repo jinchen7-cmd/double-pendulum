@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gym-double-pendulum</title>
+<meta name="description" content="A planar double pendulum under gravity as a Gymnasium environment, with a configurable set of actuated joints. Fully actuated, acrobot and pendubot from one implementation.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#17191c; --muted:#5b6370; --faint:#8a919c;
+  --rule:#e4e7ec; --surface:#f7f8fa; --code-bg:#f4f5f7;
+  --accent:#3457d5; --accent-soft:#eef1fd; --warn-bd:#e0b000; --warn-bg:#fdf8e8;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1115; --fg:#e7e9ee; --muted:#a0a8b6; --faint:#79828f;
+    --rule:#262b33; --surface:#161a20; --code-bg:#161a20;
+    --accent:#8aa6ff; --accent-soft:#1a2238; --warn-bd:#8a7320; --warn-bg:#1e1b12;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:var(--sans); font-size:16.5px; line-height:1.68;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:760px; margin:0 auto; padding:0 22px 96px}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono); font-size:.88em; background:var(--code-bg);
+     border:1px solid var(--rule); border-radius:4px; padding:.1em .34em}
+pre{background:var(--code-bg); border:1px solid var(--rule); border-radius:8px;
+    padding:15px 17px; overflow-x:auto; font-size:14px; line-height:1.6; margin:0 0 18px}
+pre code{background:none; border:0; padding:0; font-size:inherit}
+
+header{padding:60px 0 30px; border-bottom:1px solid var(--rule); margin-bottom:34px}
+h1{font-size:2.05rem; letter-spacing:-.022em; margin:0 0 10px; font-weight:650}
+.tagline{color:var(--muted); font-size:1.08rem; margin:0 0 20px; max-width:62ch}
+.badges{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:17px}
+.badges img{height:20px}
+.toplinks{display:flex; gap:9px; flex-wrap:wrap}
+.btn{display:inline-block; font-size:.86rem; padding:5px 13px; border-radius:6px;
+     border:1px solid var(--rule); color:var(--fg); background:var(--surface)}
+.btn:hover{border-color:var(--accent); color:var(--accent); text-decoration:none}
+.btn.primary{background:var(--accent-soft); border-color:transparent; color:var(--accent)}
+
+h2{font-size:1.32rem; letter-spacing:-.014em; margin:46px 0 14px; font-weight:620;
+   padding-bottom:7px; border-bottom:1px solid var(--rule)}
+h3{font-size:1.02rem; margin:28px 0 9px; font-weight:620}
+p{margin:0 0 16px}
+
+figure{margin:26px 0 30px; text-align:center}
+figure img{max-width:100%; border-radius:9px; border:1px solid var(--rule)}
+figcaption{color:var(--muted); font-size:.875rem; line-height:1.6; margin-top:12px;
+           text-align:left; max-width:64ch; margin-left:auto; margin-right:auto}
+
+table{width:100%; border-collapse:collapse; margin:0 0 20px; font-size:.91rem; display:block; overflow-x:auto}
+th,td{text-align:left; padding:8px 13px 8px 0; border-bottom:1px solid var(--rule); vertical-align:top}
+th{font-weight:620; color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.045em}
+td code{white-space:nowrap}
+
+.note{background:var(--warn-bg); border:1px solid var(--warn-bd); border-left-width:3px;
+      border-radius:0 7px 7px 0; padding:14px 17px; margin:0 0 20px; font-size:.94rem}
+.note strong{font-weight:620}
+.note p:last-child{margin-bottom:0}
+
+footer{margin-top:58px; padding-top:22px; border-top:1px solid var(--rule);
+       color:var(--faint); font-size:.85rem}
+footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>gym-double-pendulum</h1>
+  <p class="tagline">A planar double pendulum under gravity, as a Gymnasium environment,
+  with a configurable set of actuated joints. Needs only <code>numpy</code> and
+  <code>gymnasium</code>.</p>
+  <div class="badges">
+    <img src="https://img.shields.io/badge/Gymnasium-%3E%3D0.28-blue" alt="Gymnasium >= 0.28">
+    <img src="https://img.shields.io/badge/python-3.10%20%E2%80%93%203.13-blue" alt="Python 3.10 to 3.13">
+    <img src="https://img.shields.io/github/stars/jinchen7-cmd/gym-double-pendulum" alt="GitHub stars">
+  </div>
+  <div class="toplinks">
+    <a class="btn primary" href="https://github.com/jinchen7-cmd/gym-double-pendulum">Source on GitHub</a>
+    <a class="btn" href="#install">Install</a>
+    <a class="btn" href="#environments">Environments</a>
+    <a class="btn" href="#dynamics">Dynamics</a>
+  </div>
+</header>
+
+<figure>
+  <img src="swing.gif" alt="The fully actuated arm swung up and balanced at the upright">
+  <figcaption><strong>The fully actuated arm driven to the upright and held there.</strong>
+  This is a hand-written PD controller with the torque limit raised to 40&nbsp;N&nbsp;m —
+  <em>not</em> a learned policy, and not the default <code>tau_max = 1.0</code>, which is far
+  too weak to lift the arm directly. It is here to show the plant and the goal, and it is the
+  bar an RL result has to clear.</figcaption>
+</figure>
+
+<h2 id="install">Install</h2>
+<pre><code>pip install git+https://github.com/jinchen7-cmd/gym-double-pendulum.git
+
+pip install "gym-double-pendulum[render]"   # plus matplotlib, for render()
+pip install "gym-double-pendulum[all]"      # plus every optional renderer</code></pre>
+
+<h2 id="quickstart">Quickstart</h2>
+<pre><code>import gymnasium as gym
+import double_pendulum                     # registers the ids
+
+env = gym.make("DoublePendulum-v0")        # 2 torques: shoulder and elbow
+obs, info = env.reset(seed=0)
+obs, reward, terminated, truncated, info = env.step([0.5, -0.5])</code></pre>
+
+<div class="note">
+<p><strong>The <code>import double_pendulum</code> line is required.</strong> Importing it is
+what registers the ids. The package also declares a <code>gymnasium.envs</code> entry point,
+which made the ids appear with no import at all on Gymnasium&nbsp;&le;&nbsp;0.29 — but
+Gymnasium&nbsp;1.x removed that plugin loader, so do not rely on it.</p>
+</div>
+
+<h2 id="environments">Environments</h2>
+<p>Four ids come from one implementation, differing only in which joints take a torque and
+where episodes start.</p>
+<table>
+<thead><tr><th>id</th><th>actuated</th><th>action</th><th>task</th></tr></thead>
+<tbody>
+<tr><td><code>DoublePendulum-v0</code></td><td>both joints</td><td><code>(2,)</code></td><td>swing-up, exploring starts</td></tr>
+<tr><td><code>DoublePendulumSwingup-v0</code></td><td>both joints</td><td><code>(2,)</code></td><td>swing-up from hanging at rest</td></tr>
+<tr><td><code>Acrobot-continuous-v0</code></td><td>elbow only</td><td><code>(1,)</code></td><td>the classic underactuated acrobot</td></tr>
+<tr><td><code>Pendubot-continuous-v0</code></td><td>shoulder only</td><td><code>(1,)</code></td><td>underactuated the other way</td></tr>
+</tbody></table>
+
+<pre><code>observation (6)   [cos q1, sin q1, cos q2, sin q2, dq1, dq2]
+action            one torque per actuated joint, clipped to +/- tau_max
+reward            upright * small_control * small_velocity, in [0, 1]</code></pre>
+
+<p><code>q1</code> is measured from the downward vertical and <code>q2</code> is relative to
+link&nbsp;1, so <code>(0, 0)</code> is hanging at rest and <code>(pi, 0)</code> is balanced
+upright. Angles are carried as <code>(cos, sin)</code> pairs because the joints have no stops.</p>
+
+<h2 id="rendering">Rendering</h2>
+<pre><code>env = gym.make("DoublePendulum-v0", render_mode="rgb_array")
+env.reset(seed=0)
+frame = env.render()                       # (460, 460, 3) uint8</code></pre>
+<p><code>render_modes</code> are <code>rgb_array</code> and <code>human</code>. Rendering needs
+matplotlib, an optional dependency. The arm is drawn by the same function that draws the figures
+on this page, so what <code>render()</code> returns cannot drift away from them.</p>
+
+<h2 id="configuration">Configuration</h2>
+<p>Any environment parameter can be passed at <code>gym.make</code>, overriding the id's own setting:</p>
+<pre><code>gym.make("DoublePendulum-v0", tau_max=2.0, reset_mode="hanging", dt=0.02)</code></pre>
+<p>A misspelled keyword raises <code>TypeError</code> rather than silently leaving the default
+in place. The whole set is in <code>double_pendulum.DEFAULTS</code>:</p>
+<table>
+<thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead>
+<tbody>
+<tr><td><code>dt</code></td><td><code>0.01</code></td><td>integrator step</td></tr>
+<tr><td><code>actuated</code></td><td><code>'both'</code></td><td><code>'both'</code> | <code>'elbow'</code> | <code>'shoulder'</code></td></tr>
+<tr><td><code>tau_max</code></td><td><code>1.0</code></td><td>torque limit per actuated joint, N m</td></tr>
+<tr><td><code>gravity</code></td><td><code>9.8</code></td><td>m/s²</td></tr>
+<tr><td><code>vel_margin</code></td><td><code>8.0</code></td><td>rad/s at which the reward's velocity factor has decayed</td></tr>
+<tr><td><code>ctrl_cost</code></td><td><code>1.0</code></td><td>weight on the small-control factor (0 ignores effort)</td></tr>
+<tr><td><code>max_episode_steps</code></td><td><code>1000</code></td><td>10 s at <code>dt = 0.01</code></td></tr>
+<tr><td><code>reset_mode</code></td><td><code>'wide'</code></td><td><code>'wide'</code> | <code>'hanging'</code></td></tr>
+<tr><td><code>wide_qdt</code></td><td><code>2.0</code></td><td>velocities drawn from <code>U(-wide_qdt, +wide_qdt)</code></td></tr>
+<tr><td><code>hanging_frac</code></td><td><code>0.25</code></td><td>share of wide resets at the true hanging start</td></tr>
+<tr><td><code>q_noise</code></td><td><code>0.05</code></td><td>reset spread of the joint angles, rad</td></tr>
+<tr><td><code>qdt_noise</code></td><td><code>0.05</code></td><td>reset spread of the joint velocities, rad/s</td></tr>
+<tr><td><code>qdt_limit</code></td><td><code>50.0</code></td><td>terminate past this: the arm has run away</td></tr>
+<tr><td><code>properties</code></td><td><code>None</code></td><td><code>[m1, m2, l1, l2, lc1, lc2, I1, I2]</code>; <code>None</code> = the standard acrobot</td></tr>
+</tbody></table>
+
+<h2 id="dynamics">Dynamics</h2>
+<p><code>H(q2) q̈ + C(q, q̇) + G(q) = tau</code>, integrated with RK4. The implementation is
+checked by unforced energy conservation — drift over 10 s at <code>dt = 0.01</code>, from a
+large-amplitude chaotic start:</p>
+<table>
+<thead><tr><th>integrator</th><th>energy drift over 10 s</th></tr></thead>
+<tbody>
+<tr><td><strong>RK4</strong> (used here)</td><td><strong>1.5e-6</strong></td></tr>
+<tr><td>semi-implicit Euler</td><td>7.4e-1</td></tr>
+<tr><td>explicit Euler</td><td>7.3e+0</td></tr>
+</tbody></table>
+<p>Euler injects energy into a pendulum, which on a swing-up task hands the controller work the
+real system never supplies.</p>
+<p>Parameters are the standard acrobot's (<code>m = 1</code>, <code>l = 1</code>,
+<code>lc = 0.5</code>, <code>I = 1</code>, <code>g = 9.8</code>), so results are comparable with
+the literature.</p>
+
+<figure>
+  <img src="divergence.gif" alt="Two runs released 0.001 rad apart, tracking then separating">
+  <figcaption><strong>The same simulator twice, released 0.001 rad apart with no torque at
+  all</strong> — left unperturbed, right perturbed. They track each other for a few seconds and
+  then separate completely. The divergence is the plant itself, not a model of it, which is why a
+  learned model of this system has a short honest horizon however much data it is given.</figcaption>
+</figure>
+
+<h2 id="resets">A note on the default reset distribution</h2>
+<p><code>DoublePendulum-v0</code> uses <strong>exploring starts</strong>: angles uniform over the
+circle, velocities uniform on <code>U(-2, 2)</code>, with a quarter of resets at the true hanging
+start. This is not the textbook task.</p>
+<p>It is the default because a random-torque policy from the hanging start explores essentially
+nothing on this plant — measured over 8000 steps the tip height stays within
+<code>[-1.00, -0.99]</code> and never once rises above the pivot, even with two actuators or a
+4&times; stronger one.</p>
+<div class="note">
+<p><strong>A score from the exploring-starts version is not a swing-up result and should not be
+reported as one.</strong> If you want the textbook swing-up, use
+<code>DoublePendulumSwingup-v0</code>. Run <code>python -m double_pendulum.calibrate</code> to
+reproduce the measurement.</p>
+</div>
+
+<h2 id="tests">Tests</h2>
+<pre><code>python -m double_pendulum.test_acrobot      # 29 tests, no pytest required</code></pre>
+<p>The load-bearing one is unforced energy conservation: it is the check that the mass matrix, the
+Coriolis terms and the gravity vector all agree. Nearly every other property here would still hold
+with a sign error in gravity.</p>
+
+<footer>
+  <p><a href="https://github.com/jinchen7-cmd/gym-double-pendulum">github.com/jinchen7-cmd/gym-double-pendulum</a>
+  &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; built on
+  <a href="https://gymnasium.farama.org/">Gymnasium</a></p>
+</footer>
+
+</div>
+</body>
+</html>
