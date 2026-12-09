@@ -4,71 +4,97 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gym-double-pendulum</title>
-<meta name="description" content="A planar double pendulum under gravity as a Gymnasium environment, with a configurable set of actuated joints. Fully actuated, acrobot and pendubot from one implementation.">
+<meta name="description" content="A planar double pendulum as a Gymnasium environment. Play with the plant in your browser: change the bob masses, the starting pose, the torque limit and the controller gains, and watch what it does.">
 <style>
 :root{
   --bg:#ffffff; --fg:#17191c; --muted:#5b6370; --faint:#8a919c;
-  --rule:#e4e7ec; --surface:#f7f8fa; --code-bg:#f4f5f7;
-  --accent:#3457d5; --accent-soft:#eef1fd; --warn-bd:#e0b000; --warn-bg:#fdf8e8;
+  --rule:#e4e7ec; --surface:#f7f8fa; --panel:#fbfcfd; --code-bg:#f4f5f7;
+  --accent:#2563eb; --accent2:#ea580c; --accent-soft:#eaf0fe;
+  --warn-bd:#d9a400; --warn-bg:#fdf9ec;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --canvas-bg:#ffffff; --grid:#d7dbe2; --ink-dot:#9aa2ae;
 }
 @media (prefers-color-scheme:dark){
   :root{
     --bg:#0f1115; --fg:#e7e9ee; --muted:#a0a8b6; --faint:#79828f;
-    --rule:#262b33; --surface:#161a20; --code-bg:#161a20;
-    --accent:#8aa6ff; --accent-soft:#1a2238; --warn-bd:#8a7320; --warn-bg:#1e1b12;
+    --rule:#262b33; --surface:#161a20; --panel:#13171d; --code-bg:#161a20;
+    --accent:#5b8cff; --accent2:#ff8c4b; --accent-soft:#17213a;
+    --warn-bd:#8a7320; --warn-bg:#1d1a12;
+    --canvas-bg:#11151a; --grid:#2d343d; --ink-dot:#6b7480;
   }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{
-  margin:0; background:var(--bg); color:var(--fg);
-  font-family:var(--sans); font-size:16.5px; line-height:1.68;
-  -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:760px; margin:0 auto; padding:0 22px 96px}
-a{color:var(--accent); text-decoration:none}
-a:hover{text-decoration:underline}
+html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+body{margin:0; background:var(--bg); color:var(--fg);
+  font-family:var(--sans); font-size:16.5px; line-height:1.68; -webkit-font-smoothing:antialiased}
+.wrap{max-width:860px; margin:0 auto; padding:0 22px 90px}
+a{color:var(--accent); text-decoration:none} a:hover{text-decoration:underline}
 code{font-family:var(--mono); font-size:.88em; background:var(--code-bg);
-     border:1px solid var(--rule); border-radius:4px; padding:.1em .34em}
+  border:1px solid var(--rule); border-radius:4px; padding:.1em .34em}
 pre{background:var(--code-bg); border:1px solid var(--rule); border-radius:8px;
-    padding:15px 17px; overflow-x:auto; font-size:14px; line-height:1.6; margin:0 0 18px}
-pre code{background:none; border:0; padding:0; font-size:inherit}
+  padding:15px 17px; overflow-x:auto; font-size:13.5px; line-height:1.6; margin:0 0 18px}
+pre code{background:none;border:0;padding:0;font-size:inherit}
+p{margin:0 0 17px}
 
-header{padding:60px 0 30px; border-bottom:1px solid var(--rule); margin-bottom:34px}
-h1{font-size:2.05rem; letter-spacing:-.022em; margin:0 0 10px; font-weight:650}
-.tagline{color:var(--muted); font-size:1.08rem; margin:0 0 20px; max-width:62ch}
-.badges{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:17px}
-.badges img{height:20px}
-.toplinks{display:flex; gap:9px; flex-wrap:wrap}
-.btn{display:inline-block; font-size:.86rem; padding:5px 13px; border-radius:6px;
-     border:1px solid var(--rule); color:var(--fg); background:var(--surface)}
+header{padding:62px 0 26px}
+h1{font-size:2.15rem; letter-spacing:-.024em; margin:0 0 12px; font-weight:650}
+.tagline{color:var(--muted); font-size:1.1rem; margin:0 0 22px; max-width:60ch}
+.toplinks{display:flex; gap:9px; flex-wrap:wrap; align-items:center}
+.btn{display:inline-block; font-size:.86rem; padding:6px 14px; border-radius:6px;
+  border:1px solid var(--rule); color:var(--fg); background:var(--surface); cursor:pointer}
 .btn:hover{border-color:var(--accent); color:var(--accent); text-decoration:none}
-.btn.primary{background:var(--accent-soft); border-color:transparent; color:var(--accent)}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.primary:hover{opacity:.9; color:#fff}
 
-h2{font-size:1.32rem; letter-spacing:-.014em; margin:46px 0 14px; font-weight:620;
-   padding-bottom:7px; border-bottom:1px solid var(--rule)}
-h3{font-size:1.02rem; margin:28px 0 9px; font-weight:620}
-p{margin:0 0 16px}
+h2{font-size:1.36rem; letter-spacing:-.015em; margin:52px 0 15px; font-weight:620}
+.lead{font-size:1.04rem}
 
-figure{margin:26px 0 30px; text-align:center}
-figure img{max-width:100%; border-radius:9px; border:1px solid var(--rule)}
-figcaption{color:var(--muted); font-size:.875rem; line-height:1.6; margin-top:12px;
-           text-align:left; max-width:64ch; margin-left:auto; margin-right:auto}
+/* ---- simulator ---- */
+.sim{border:1px solid var(--rule); border-radius:12px; background:var(--panel);
+  overflow:hidden; margin:26px 0 14px}
+.sim-main{display:grid; grid-template-columns:minmax(0,1fr) 288px}
+@media(max-width:760px){.sim-main{grid-template-columns:1fr}}
+.stage{position:relative; background:var(--canvas-bg); border-right:1px solid var(--rule)}
+@media(max-width:760px){.stage{border-right:0; border-bottom:1px solid var(--rule)}}
+canvas{display:block; width:100%; height:auto}
+.hud{position:absolute; left:0; right:0; bottom:0; display:flex; flex-wrap:wrap; gap:0;
+  border-top:1px solid var(--rule); background:var(--panel)}
+.hud div{flex:1 1 25%; padding:7px 10px; border-right:1px solid var(--rule); min-width:78px}
+.hud div:last-child{border-right:0}
+.hud .k{font-size:.63rem; text-transform:uppercase; letter-spacing:.07em; color:var(--faint)}
+.hud .v{font-family:var(--mono); font-size:.88rem; font-variant-numeric:tabular-nums}
 
-table{width:100%; border-collapse:collapse; margin:0 0 20px; font-size:.91rem; display:block; overflow-x:auto}
-th,td{text-align:left; padding:8px 13px 8px 0; border-bottom:1px solid var(--rule); vertical-align:top}
-th{font-weight:620; color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.045em}
-td code{white-space:nowrap}
+.panel{padding:14px 16px; max-height:560px; overflow-y:auto}
+.grp{margin-bottom:17px}
+.grp h4{margin:0 0 9px; font-size:.68rem; text-transform:uppercase; letter-spacing:.08em;
+  color:var(--faint); font-weight:650}
+.row{display:flex; align-items:center; gap:9px; margin-bottom:7px}
+.row label{flex:0 0 74px; font-size:.79rem; color:var(--muted)}
+.row input[type=range]{flex:1; min-width:0; accent-color:var(--accent); height:18px}
+.row .num{flex:0 0 50px; text-align:right; font-family:var(--mono); font-size:.76rem;
+  font-variant-numeric:tabular-nums; color:var(--fg)}
+.seg{display:flex; gap:0; border:1px solid var(--rule); border-radius:6px; overflow:hidden}
+.seg button{flex:1; border:0; background:var(--surface); color:var(--muted); cursor:pointer;
+  padding:5px 4px; font-size:.75rem; font-family:inherit; border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--accent); color:#fff}
+.btnrow{display:flex; gap:7px; margin-top:4px}
+.btnrow .btn{flex:1; text-align:center; padding:7px 6px; font-size:.82rem}
+.hint{font-size:.74rem; color:var(--faint); line-height:1.5; margin:7px 0 0}
 
 .note{background:var(--warn-bg); border:1px solid var(--warn-bd); border-left-width:3px;
-      border-radius:0 7px 7px 0; padding:14px 17px; margin:0 0 20px; font-size:.94rem}
-.note strong{font-weight:620}
+  border-radius:0 7px 7px 0; padding:14px 17px; margin:0 0 20px; font-size:.94rem}
 .note p:last-child{margin-bottom:0}
+.caption{color:var(--muted); font-size:.87rem; margin:0 0 26px}
 
-footer{margin-top:58px; padding-top:22px; border-top:1px solid var(--rule);
-       color:var(--faint); font-size:.85rem}
+table{width:100%; border-collapse:collapse; margin:0 0 20px; font-size:.91rem}
+th,td{text-align:left; padding:8px 13px 8px 0; border-bottom:1px solid var(--rule); vertical-align:top}
+th{font-weight:620; color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.05em}
+td code{white-space:nowrap}
+
+footer{margin-top:60px; padding-top:22px; border-top:1px solid var(--rule);
+  color:var(--faint); font-size:.85rem}
 footer a{color:var(--muted)}
 </style>
 </head>
@@ -77,55 +103,135 @@ footer a{color:var(--muted)}
 
 <header>
   <h1>gym-double-pendulum</h1>
-  <p class="tagline">A planar double pendulum under gravity, as a Gymnasium environment,
-  with a configurable set of actuated joints. Needs only <code>numpy</code> and
-  <code>gymnasium</code>.</p>
-  <div class="badges">
-    <img src="https://img.shields.io/badge/Gymnasium-%3E%3D0.28-blue" alt="Gymnasium >= 0.28">
-    <img src="https://img.shields.io/badge/python-3.10%20%E2%80%93%203.13-blue" alt="Python 3.10 to 3.13">
-    <img src="https://img.shields.io/github/stars/jinchen7-cmd/gym-double-pendulum" alt="GitHub stars">
-  </div>
+  <p class="tagline">A planar double pendulum under gravity, as a Gymnasium environment —
+  with a configurable set of actuated joints, and only <code>numpy</code> and
+  <code>gymnasium</code> to install.</p>
   <div class="toplinks">
-    <a class="btn primary" href="https://github.com/jinchen7-cmd/gym-double-pendulum">Source on GitHub</a>
-    <a class="btn" href="#install">Install</a>
-    <a class="btn" href="#environments">Environments</a>
-    <a class="btn" href="#dynamics">Dynamics</a>
+    <a class="btn primary" href="#play">Try it below</a>
+    <a class="btn" href="https://github.com/jinchen7-cmd/gym-double-pendulum">Source on GitHub</a>
+    <a class="btn" href="https://github.com/jinchen7-cmd/gym-double-pendulum#readme">Full documentation</a>
   </div>
 </header>
 
-<figure>
-  <img src="swing.gif" alt="The fully actuated arm swung up and balanced at the upright">
-  <figcaption><strong>The fully actuated arm driven to the upright and held there.</strong>
-  This is a hand-written PD controller with the torque limit raised to 40&nbsp;N&nbsp;m —
-  <em>not</em> a learned policy, and not the default <code>tau_max = 1.0</code>, which is far
-  too weak to lift the arm directly. It is here to show the plant and the goal, and it is the
-  bar an RL result has to clear.</figcaption>
-</figure>
+<p class="lead">A double pendulum is the smallest system that is genuinely hard. Two rigid
+links, two hinges, no friction — and from almost any starting pose, two runs released a
+thousandth of a radian apart end up somewhere completely different within a few seconds.
+That sensitivity is the plant itself, not an artefact of simulating it, which is what makes
+it a serious benchmark for control and for model-based reinforcement learning: any learned
+model of this system has a short honest horizon, however much data you give it.</p>
 
-<h2 id="install">Install</h2>
-<pre><code>pip install git+https://github.com/jinchen7-cmd/gym-double-pendulum.git
+<p>This environment packages that plant for Gymnasium. One implementation covers four
+tasks, because which joints you let the controller drive is a parameter rather than a
+separate codebase: drive both and you have a fully actuated arm, drive only the elbow and
+you have the classic acrobot, drive only the shoulder and you have the pendubot. The
+dynamics are integrated with RK4 and checked against unforced energy conservation, so the
+simulator does not quietly feed the controller energy the real system never supplies.</p>
 
-pip install "gym-double-pendulum[render]"   # plus matplotlib, for render()
-pip install "gym-double-pendulum[all]"      # plus every optional renderer</code></pre>
+<h2 id="play">Play with the plant</h2>
+<p>Everything below is the real thing, running in your browser — the same mass matrix,
+Coriolis and gravity terms, the same RK4 step and the same reward function as the Python
+package. Change the bobs, move the starting pose, raise the torque limit, turn the
+controller on.</p>
 
-<h2 id="quickstart">Quickstart</h2>
-<pre><code>import gymnasium as gym
-import double_pendulum                     # registers the ids
+<div class="sim">
+  <div class="sim-main">
+    <div class="stage">
+      <canvas id="cv" width="1120" height="760"></canvas>
+      <div class="hud">
+        <div><div class="k">time</div><div class="v" id="o-t">0.00 s</div></div>
+        <div><div class="k">tip height</div><div class="v" id="o-h">-1.00</div></div>
+        <div><div class="k">energy</div><div class="v" id="o-e">0.00</div></div>
+        <div><div class="k">reward</div><div class="v" id="o-r">0.000</div></div>
+      </div>
+    </div>
 
-env = gym.make("DoublePendulum-v0")        # 2 torques: shoulder and elbow
-obs, info = env.reset(seed=0)
-obs, reward, terminated, truncated, info = env.step([0.5, -0.5])</code></pre>
+    <div class="panel">
+      <div class="grp">
+        <h4>Starting pose</h4>
+        <div class="row"><label>shoulder q1</label><input type="range" id="s-q1" min="-180" max="180" step="1" value="0"><span class="num" id="n-q1">0&deg;</span></div>
+        <div class="row"><label>elbow q2</label><input type="range" id="s-q2" min="-180" max="180" step="1" value="0"><span class="num" id="n-q2">0&deg;</span></div>
+        <div class="btnrow">
+          <button class="btn" id="p-hang">Hanging</button>
+          <button class="btn" id="p-up">Upright</button>
+          <button class="btn" id="p-rand">Random</button>
+        </div>
+        <p class="hint">q1 is measured from straight down, q2 from link&nbsp;1. Moving either
+        slider restarts the episode from that pose.</p>
+      </div>
 
-<div class="note">
-<p><strong>The <code>import double_pendulum</code> line is required.</strong> Importing it is
-what registers the ids. The package also declares a <code>gymnasium.envs</code> entry point,
-which made the ids appear with no import at all on Gymnasium&nbsp;&le;&nbsp;0.29 — but
-Gymnasium&nbsp;1.x removed that plugin loader, so do not rely on it.</p>
+      <div class="grp">
+        <h4>Bob masses</h4>
+        <div class="row"><label>m1 inner</label><input type="range" id="s-m1" min="0.1" max="5" step="0.1" value="1"><span class="num" id="n-m1">1.0</span></div>
+        <div class="row"><label>m2 outer</label><input type="range" id="s-m2" min="0.1" max="5" step="0.1" value="1"><span class="num" id="n-m2">1.0</span></div>
+        <p class="hint">Link inertias stay at <code>I = 1</code>, exactly as the Python
+        <code>properties</code> list does — mass and inertia are independent entries there,
+        so changing one does not move the other.</p>
+      </div>
+
+      <div class="grp">
+        <h4>Actuated joints</h4>
+        <div class="seg" id="seg-act">
+          <button data-v="both" aria-pressed="true">both</button>
+          <button data-v="elbow" aria-pressed="false">elbow</button>
+          <button data-v="shoulder" aria-pressed="false">shoulder</button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <h4>Controller</h4>
+        <div class="seg" id="seg-ctl">
+          <button data-v="off" aria-pressed="true">no torque</button>
+          <button data-v="pd" aria-pressed="false">PD to upright</button>
+        </div>
+        <div class="row" style="margin-top:9px"><label>tau_max</label><input type="range" id="s-tau" min="0" max="40" step="0.5" value="1"><span class="num" id="n-tau">1.0</span></div>
+        <div class="row"><label>kp</label><input type="range" id="s-kp" min="0" max="120" step="1" value="40"><span class="num" id="n-kp">40</span></div>
+        <div class="row"><label>kd</label><input type="range" id="s-kd" min="0" max="40" step="0.5" value="8"><span class="num" id="n-kd">8.0</span></div>
+        <p class="hint">The PD law drives the arm toward <code>(pi, 0)</code> — balanced at
+        the top. It is a <em>balancer</em>, not a swing-up: from hanging it needs a torque
+        limit far above the default to lift at all.</p>
+      </div>
+
+      <div class="grp">
+        <h4>Plant</h4>
+        <div class="row"><label>gravity</label><input type="range" id="s-g" min="0" max="20" step="0.1" value="9.8"><span class="num" id="n-g">9.8</span></div>
+        <div class="row"><label>trail</label><input type="range" id="s-tr" min="0" max="400" step="10" value="160"><span class="num" id="n-tr">160</span></div>
+      </div>
+
+      <div class="btnrow">
+        <button class="btn primary" id="b-run">Pause</button>
+        <button class="btn" id="b-reset">Reset</button>
+      </div>
+      <div class="btnrow" style="margin-top:7px">
+        <button class="btn" id="b-ghost">Add a twin, 0.001 rad off</button>
+      </div>
+    </div>
+  </div>
 </div>
 
-<h2 id="environments">Environments</h2>
-<p>Four ids come from one implementation, differing only in which joints take a torque and
-where episodes start.</p>
+<p class="caption">The faint grey line is the horizon through the pivot: the tip has to get
+above it for the arm to be anywhere near upright.</p>
+
+<div class="note">
+<p><strong>Try this.</strong> Set the pose to <em>Hanging</em>, turn the controller to
+<em>PD to upright</em> and leave <code>tau_max</code> at its default of 1.0. Nothing
+happens — the arm barely twitches. Gravity alone exerts about 4.9&nbsp;N&nbsp;m at the
+elbow with the arm horizontal, so a 1&nbsp;N&nbsp;m actuator cannot lift it directly. Now
+drag <code>tau_max</code> upward. Nothing works for a long way &mdash; at 12 the arm still
+falls back &mdash; and then at about <strong>15</strong> it swings up and holds, with the
+default gains. That gap is the whole problem: a policy that solves this at the default
+torque has to pump energy in over several swings, which is not something a PD controller
+knows how to do.</p>
+</div>
+
+<div class="note">
+<p><strong>Then try this.</strong> Press <em>Add a twin, 0.001 rad off</em> with the
+controller off and the arm somewhere energetic. The orange arm starts one thousandth of a
+radian away from the blue one. Watch how long they stay together — and notice that nothing
+random ever enters the simulation. Both are deterministic; they diverge because the plant
+does.</p>
+</div>
+
+<h2>Four environments, one implementation</h2>
 <table>
 <thead><tr><th>id</th><th>actuated</th><th>action</th><th>task</th></tr></thead>
 <tbody>
@@ -135,98 +241,266 @@ where episodes start.</p>
 <tr><td><code>Pendubot-continuous-v0</code></td><td>shoulder only</td><td><code>(1,)</code></td><td>underactuated the other way</td></tr>
 </tbody></table>
 
-<pre><code>observation (6)   [cos q1, sin q1, cos q2, sin q2, dq1, dq2]
-action            one torque per actuated joint, clipped to +/- tau_max
-reward            upright * small_control * small_velocity, in [0, 1]</code></pre>
+<h2>Using it</h2>
+<pre><code>pip install git+https://github.com/jinchen7-cmd/gym-double-pendulum.git</code></pre>
+<pre><code>import gymnasium as gym
+import double_pendulum                     # registers the ids
 
-<p><code>q1</code> is measured from the downward vertical and <code>q2</code> is relative to
-link&nbsp;1, so <code>(0, 0)</code> is hanging at rest and <code>(pi, 0)</code> is balanced
-upright. Angles are carried as <code>(cos, sin)</code> pairs because the joints have no stops.</p>
+env = gym.make("DoublePendulum-v0")
+obs, info = env.reset(seed=0)
+obs, reward, terminated, truncated, info = env.step([0.5, -0.5])</code></pre>
+<p>Every parameter you moved above is a keyword at <code>gym.make</code> —
+<code>tau_max</code>, <code>gravity</code>, <code>reset_mode</code>, the masses via
+<code>properties</code>, and the rest. The full list, the observation and reward
+definitions and the dynamics notes are in the
+<a href="https://github.com/jinchen7-cmd/gym-double-pendulum#readme">README</a>.</p>
 
-<h2 id="rendering">Rendering</h2>
-<pre><code>env = gym.make("DoublePendulum-v0", render_mode="rgb_array")
-env.reset(seed=0)
-frame = env.render()                       # (460, 460, 3) uint8</code></pre>
-<p><code>render_modes</code> are <code>rgb_array</code> and <code>human</code>. Rendering needs
-matplotlib, an optional dependency. The arm is drawn by the same function that draws the figures
-on this page, so what <code>render()</code> returns cannot drift away from them.</p>
-
-<h2 id="configuration">Configuration</h2>
-<p>Any environment parameter can be passed at <code>gym.make</code>, overriding the id's own setting:</p>
-<pre><code>gym.make("DoublePendulum-v0", tau_max=2.0, reset_mode="hanging", dt=0.02)</code></pre>
-<p>A misspelled keyword raises <code>TypeError</code> rather than silently leaving the default
-in place. The whole set is in <code>double_pendulum.DEFAULTS</code>:</p>
-<table>
-<thead><tr><th>parameter</th><th>default</th><th>meaning</th></tr></thead>
-<tbody>
-<tr><td><code>dt</code></td><td><code>0.01</code></td><td>integrator step</td></tr>
-<tr><td><code>actuated</code></td><td><code>'both'</code></td><td><code>'both'</code> | <code>'elbow'</code> | <code>'shoulder'</code></td></tr>
-<tr><td><code>tau_max</code></td><td><code>1.0</code></td><td>torque limit per actuated joint, N m</td></tr>
-<tr><td><code>gravity</code></td><td><code>9.8</code></td><td>m/s²</td></tr>
-<tr><td><code>vel_margin</code></td><td><code>8.0</code></td><td>rad/s at which the reward's velocity factor has decayed</td></tr>
-<tr><td><code>ctrl_cost</code></td><td><code>1.0</code></td><td>weight on the small-control factor (0 ignores effort)</td></tr>
-<tr><td><code>max_episode_steps</code></td><td><code>1000</code></td><td>10 s at <code>dt = 0.01</code></td></tr>
-<tr><td><code>reset_mode</code></td><td><code>'wide'</code></td><td><code>'wide'</code> | <code>'hanging'</code></td></tr>
-<tr><td><code>wide_qdt</code></td><td><code>2.0</code></td><td>velocities drawn from <code>U(-wide_qdt, +wide_qdt)</code></td></tr>
-<tr><td><code>hanging_frac</code></td><td><code>0.25</code></td><td>share of wide resets at the true hanging start</td></tr>
-<tr><td><code>q_noise</code></td><td><code>0.05</code></td><td>reset spread of the joint angles, rad</td></tr>
-<tr><td><code>qdt_noise</code></td><td><code>0.05</code></td><td>reset spread of the joint velocities, rad/s</td></tr>
-<tr><td><code>qdt_limit</code></td><td><code>50.0</code></td><td>terminate past this: the arm has run away</td></tr>
-<tr><td><code>properties</code></td><td><code>None</code></td><td><code>[m1, m2, l1, l2, lc1, lc2, I1, I2]</code>; <code>None</code> = the standard acrobot</td></tr>
-</tbody></table>
-
-<h2 id="dynamics">Dynamics</h2>
-<p><code>H(q2) q̈ + C(q, q̇) + G(q) = tau</code>, integrated with RK4. The implementation is
-checked by unforced energy conservation — drift over 10 s at <code>dt = 0.01</code>, from a
-large-amplitude chaotic start:</p>
-<table>
-<thead><tr><th>integrator</th><th>energy drift over 10 s</th></tr></thead>
-<tbody>
-<tr><td><strong>RK4</strong> (used here)</td><td><strong>1.5e-6</strong></td></tr>
-<tr><td>semi-implicit Euler</td><td>7.4e-1</td></tr>
-<tr><td>explicit Euler</td><td>7.3e+0</td></tr>
-</tbody></table>
-<p>Euler injects energy into a pendulum, which on a swing-up task hands the controller work the
-real system never supplies.</p>
-<p>Parameters are the standard acrobot's (<code>m = 1</code>, <code>l = 1</code>,
-<code>lc = 0.5</code>, <code>I = 1</code>, <code>g = 9.8</code>), so results are comparable with
-the literature.</p>
-
-<figure>
-  <img src="divergence.gif" alt="Two runs released 0.001 rad apart, tracking then separating">
-  <figcaption><strong>The same simulator twice, released 0.001 rad apart with no torque at
-  all</strong> — left unperturbed, right perturbed. They track each other for a few seconds and
-  then separate completely. The divergence is the plant itself, not a model of it, which is why a
-  learned model of this system has a short honest horizon however much data it is given.</figcaption>
-</figure>
-
-<h2 id="resets">A note on the default reset distribution</h2>
-<p><code>DoublePendulum-v0</code> uses <strong>exploring starts</strong>: angles uniform over the
-circle, velocities uniform on <code>U(-2, 2)</code>, with a quarter of resets at the true hanging
-start. This is not the textbook task.</p>
-<p>It is the default because a random-torque policy from the hanging start explores essentially
-nothing on this plant — measured over 8000 steps the tip height stays within
-<code>[-1.00, -0.99]</code> and never once rises above the pivot, even with two actuators or a
-4&times; stronger one.</p>
 <div class="note">
-<p><strong>A score from the exploring-starts version is not a swing-up result and should not be
-reported as one.</strong> If you want the textbook swing-up, use
-<code>DoublePendulumSwingup-v0</code>. Run <code>python -m double_pendulum.calibrate</code> to
-reproduce the measurement.</p>
+<p><strong>One honest caveat about the default task.</strong>
+<code>DoublePendulum-v0</code> starts from <em>exploring starts</em> — angles uniform over
+the circle — not from hanging. That is deliberate: a random policy released at the bottom
+of this plant never once lifts the tip above the pivot in 8000 steps. But it means a score
+from <code>DoublePendulum-v0</code> is not a swing-up result and should not be reported as
+one. For the textbook task, use <code>DoublePendulumSwingup-v0</code>.</p>
 </div>
-
-<h2 id="tests">Tests</h2>
-<pre><code>python -m double_pendulum.test_acrobot      # 29 tests, no pytest required</code></pre>
-<p>The load-bearing one is unforced energy conservation: it is the check that the mass matrix, the
-Coriolis terms and the gravity vector all agree. Nearly every other property here would still hold
-with a sign error in gravity.</p>
 
 <footer>
   <p><a href="https://github.com/jinchen7-cmd/gym-double-pendulum">github.com/jinchen7-cmd/gym-double-pendulum</a>
-  &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; built on
-  <a href="https://gymnasium.farama.org/">Gymnasium</a></p>
+  &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; built on <a href="https://gymnasium.farama.org/">Gymnasium</a></p>
 </footer>
-
 </div>
+
+<script>
+(function(){
+'use strict';
+var TAU=Math.PI*2;
+var L1=1.0,L2=1.0,LC1=0.5,LC2=0.5,I1=1.0,I2=1.0;
+
+function props(m1,m2){return [m1,m2,L1,L2,LC1,LC2,I1,I2];}
+
+function inertia(q2,P){
+  var m1=P[0],m2=P[1],l1=P[2],lc2=P[5];
+  var c2=Math.cos(q2);
+  var H11=m1*P[4]*P[4]+P[6]+m2*(l1*l1+lc2*lc2+2*l1*lc2*c2)+P[7];
+  var H12=m2*l1*lc2*c2+m2*lc2*lc2+P[7];
+  var H22=m2*lc2*lc2+P[7];
+  var h=m2*l1*lc2*Math.sin(q2);
+  return [H11,H12,H12,H22,h];
+}
+function accel(q1,q2,d1,d2,t1,t2,P,g){
+  var H=inertia(q2,P),H11=H[0],H12=H[1],H21=H[2],H22=H[3],h=H[4];
+  var C1=-h*d2*d1-h*(d1+d2)*d2, C2=h*d1*d1;
+  var m1=P[0],m2=P[1],l1=P[2],lc1=P[4],lc2=P[5];
+  var s1=Math.sin(q1), s12=Math.sin(q1+q2);
+  var G1=g*((m1*lc1+m2*l1)*s1+m2*lc2*s12), G2=g*m2*lc2*s12;
+  var b1=t1-C1-G1, b2=t2-C2-G2;
+  var det=H11*H22-H12*H21;
+  return [(H22*b1-H12*b2)/det,(H11*b2-H21*b1)/det];
+}
+function deriv(s,t1,t2,P,g){
+  var a=accel(s[0],s[1],s[2],s[3],t1,t2,P,g);
+  return [s[2],s[3],a[0],a[1]];
+}
+function add(s,k,f){return [s[0]+f*k[0],s[1]+f*k[1],s[2]+f*k[2],s[3]+f*k[3]];}
+function wrap(a){return ((a+Math.PI)%TAU+TAU)%TAU-Math.PI;}
+
+function rk4(s,t1,t2,P,g,dt){
+  var k1=deriv(s,t1,t2,P,g);
+  var k2=deriv(add(s,k1,dt/2),t1,t2,P,g);
+  var k3=deriv(add(s,k2,dt/2),t1,t2,P,g);
+  var k4=deriv(add(s,k3,dt),t1,t2,P,g);
+  return [wrap(s[0]+dt/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0])),
+          wrap(s[1]+dt/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1])),
+          s[2]+dt/6*(k1[2]+2*k2[2]+2*k3[2]+k4[2]),
+          s[3]+dt/6*(k1[3]+2*k2[3]+2*k3[3]+k4[3])];
+}
+function energy(s,P,g){
+  var H=inertia(s[1],P);
+  var ke=0.5*(H[0]*s[2]*s[2]+2*H[1]*s[2]*s[3]+H[3]*s[3]*s[3]);
+  var pe=-g*(P[0]*P[4]*Math.cos(s[0])+P[1]*(P[2]*Math.cos(s[0])+P[5]*Math.cos(s[0]+s[1])));
+  return ke+pe;
+}
+/* reward, ported from double_pendulum/reward.py */
+function sigm(x,v1,kind){
+  if(kind==='quadratic'){var sc=Math.sqrt(1-v1),z=x*sc;return Math.abs(z)<1?1-z*z:0;}
+  var s=Math.sqrt(-2*Math.log(v1));return Math.exp(-0.5*(x*s)*(x*s));
+}
+function tol(x,margin,v1,kind){
+  if(x===0)return 1;
+  if(margin===0)return 0;
+  return sigm(Math.abs(x)/margin,v1,kind);
+}
+function reward(s,u,taumax,velMargin,ctrlCost){
+  var c1=Math.cos(s[0]),s1=Math.sin(s[0]),c2=Math.cos(s[1]),s2=Math.sin(s[1]);
+  var c12=c1*c2-s1*s2;
+  var height=(-L1*c1-L2*c12)/(L1+L2);
+  var upright=(height+1)/2;
+  var sc=1;
+  if(ctrlCost){
+    var mn=Infinity;
+    for(var i=0;i<u.length;i++){
+      var v=taumax?u[i]/taumax:u[i];
+      mn=Math.min(mn,tol(v,1,0,'quadratic'));
+    }
+    if(!isFinite(mn))mn=1;
+    sc=(4+mn)/5; sc=1+ctrlCost*(sc-1);
+  }
+  var slow=Math.min(tol(s[2],velMargin,0.1,'gaussian'),tol(s[3],velMargin,0.1,'gaussian'));
+  return upright*sc*(1+slow)/2;
+}
+
+/* ---------- state ---------- */
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var U={q1:0,q2:0,m1:1,m2:1,tau:1,kp:40,kd:8,g:9.8,trail:160,act:'both',ctl:'off'};
+var A=null,B=null,t=0,running=true,lastU=[0,0];
+
+function mk(q1,q2){return {s:[q1,q2,0,0],tr:[]};}
+function reset(){
+  A=mk(U.q1,U.q2); B=null; t=0; lastU=[0,0]; draw();
+}
+function twin(){ B=mk(wrap(A.s[0]+0.001),A.s[1]); B.s[2]=A.s[2]; B.s[3]=A.s[3]; }
+
+function control(s){
+  if(U.ctl==='off')return [0,0];
+  var e1=wrap(Math.PI-s[0]), e2=wrap(-s[1]);
+  var t1=U.kp*e1-U.kd*s[2], t2=U.kp*e2-U.kd*s[3];
+  var lim=U.tau;
+  t1=Math.max(-lim,Math.min(lim,t1)); t2=Math.max(-lim,Math.min(lim,t2));
+  if(U.act==='elbow')t1=0;
+  if(U.act==='shoulder')t2=0;
+  return [t1,t2];
+}
+function step(o,dt){
+  var u=control(o.s), P=props(U.m1,U.m2);
+  o.s=rk4(o.s,u[0],u[1],P,U.g,dt);
+  var x=L1*Math.sin(o.s[0])+L2*Math.sin(o.s[0]+o.s[1]);
+  var y=-L1*Math.cos(o.s[0])-L2*Math.cos(o.s[0]+o.s[1]);
+  o.tr.push([x,y]); if(o.tr.length>U.trail)o.tr.shift();
+  return u;
+}
+
+/* ---------- drawing ---------- */
+function fit(){
+  var w=cv.clientWidth; if(!w)return;
+  var dpr=window.devicePixelRatio||1, h=Math.round(w*0.68);
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  cv.style.height=h+'px'; ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function drawArm(o,col,W,H,R,alpha){
+  var cx=W/2, cy=H*0.46;
+  var x1=cx+R*L1*Math.sin(o.s[0]), y1=cy+R*(L1*Math.cos(o.s[0]));
+  var x2=x1+R*L2*Math.sin(o.s[0]+o.s[1]), y2=y1+R*(L2*Math.cos(o.s[0]+o.s[1]));
+  if(o.tr.length>1){
+    ctx.globalAlpha=0.33*alpha; ctx.strokeStyle=col; ctx.lineWidth=1.4; ctx.beginPath();
+    for(var i=0;i<o.tr.length;i++){
+      var px=cx+R*o.tr[i][0], py=cy-R*o.tr[i][1];
+      if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke(); ctx.globalAlpha=1;
+  }
+  ctx.globalAlpha=alpha;
+  ctx.strokeStyle=col; ctx.lineWidth=5; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.fillStyle=col;
+  ctx.beginPath(); ctx.arc(x1,y1,4+2.2*Math.sqrt(U.m1),0,TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(x2,y2,5+2.2*Math.sqrt(U.m2),0,TAU); ctx.fill();
+  ctx.strokeStyle=css('--canvas-bg'); ctx.lineWidth=1.6; ctx.stroke();
+  ctx.globalAlpha=1;
+}
+function draw(){
+  var W=cv.clientWidth,H=cv.clientHeight; if(!W)return;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=css('--canvas-bg'); ctx.fillRect(0,0,W,H);
+  var cy=H*0.46, R=Math.min(W,H)*0.185;
+  ctx.strokeStyle=css('--grid'); ctx.lineWidth=1.1;
+  ctx.beginPath(); ctx.moveTo(W*0.12,cy); ctx.lineTo(W*0.88,cy); ctx.stroke();
+  ctx.fillStyle=css('--grid'); ctx.font='11px '+css('--sans');
+  ctx.fillText('horizon', W*0.885, cy+4);
+  if(B)drawArm(B,css('--accent2'),W,H,R,0.85);
+  if(A)drawArm(A,css('--accent'),W,H,R,1);
+  ctx.fillStyle=css('--ink-dot');
+  ctx.beginPath(); ctx.arc(W/2,cy,4.5,0,TAU); ctx.fill();
+}
+function readout(){
+  if(!A)return;
+  var P=props(U.m1,U.m2);
+  var h=(-L1*Math.cos(A.s[0])-L2*Math.cos(A.s[0]+A.s[1]))/(L1+L2);
+  var u=U.act==='both'?lastU:[U.act==='elbow'?lastU[1]:lastU[0]];
+  document.getElementById('o-t').textContent=t.toFixed(2)+' s';
+  document.getElementById('o-h').textContent=(h>=0?'+':'')+h.toFixed(2);
+  document.getElementById('o-e').textContent=energy(A.s,P,U.g).toFixed(2);
+  document.getElementById('o-r').textContent=reward(A.s,u,U.tau,8,1).toFixed(3);
+}
+
+var acc=0,prev=performance.now();
+function loop(now){
+  var dtReal=Math.min(0.05,(now-prev)/1000); prev=now;
+  if(running&&A){
+    acc+=dtReal;
+    var n=0;
+    while(acc>=0.01&&n<40){ lastU=step(A,0.01); if(B)step(B,0.01); acc-=0.01; t+=0.01; n++; }
+  }
+  draw(); readout(); requestAnimationFrame(loop);
+}
+
+/* ---------- wiring ---------- */
+function bind(id,nid,key,fmt,onChange){
+  var el=document.getElementById(id),nm=document.getElementById(nid);
+  function upd(){
+    U[key]=parseFloat(el.value); nm.textContent=fmt(U[key]);
+    if(onChange)onChange();
+  }
+  el.addEventListener('input',upd); upd();
+}
+var deg=function(v){return v.toFixed(0)+'\u00b0';};
+var f1=function(v){return v.toFixed(1);};
+var f0=function(v){return v.toFixed(0);};
+
+bind('s-q1','n-q1','q1',deg,function(){U.q1=parseFloat(document.getElementById('s-q1').value)*Math.PI/180;reset();});
+bind('s-q2','n-q2','q2',deg,function(){U.q2=parseFloat(document.getElementById('s-q2').value)*Math.PI/180;reset();});
+bind('s-m1','n-m1','m1',f1);
+bind('s-m2','n-m2','m2',f1);
+bind('s-tau','n-tau','tau',f1);
+bind('s-kp','n-kp','kp',f0);
+bind('s-kd','n-kd','kd',f1);
+bind('s-g','n-g','g',f1);
+bind('s-tr','n-tr','trail',f0);
+
+/* the two pose sliders store degrees in U; convert once here */
+U.q1=0;U.q2=0;
+
+function seg(id,key){
+  var box=document.getElementById(id);
+  box.addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b)return;
+    var bs=box.querySelectorAll('button');
+    for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',String(bs[i]===b));
+    U[key]=b.getAttribute('data-v');
+  });
+}
+seg('seg-act','act'); seg('seg-ctl','ctl');
+
+function setPose(d1,d2){
+  document.getElementById('s-q1').value=d1; document.getElementById('s-q2').value=d2;
+  document.getElementById('n-q1').textContent=d1.toFixed(0)+'\u00b0';
+  document.getElementById('n-q2').textContent=d2.toFixed(0)+'\u00b0';
+  U.q1=d1*Math.PI/180; U.q2=d2*Math.PI/180; reset();
+}
+document.getElementById('p-hang').onclick=function(){setPose(0,0);};
+document.getElementById('p-up').onclick=function(){setPose(180,0);};
+document.getElementById('p-rand').onclick=function(){
+  setPose(Math.round(Math.random()*360-180),Math.round(Math.random()*360-180));
+};
+document.getElementById('b-reset').onclick=function(){reset();};
+document.getElementById('b-ghost').onclick=function(){twin();};
+var runBtn=document.getElementById('b-run');
+runBtn.onclick=function(){running=!running; runBtn.textContent=running?'Pause':'Run';};
+
+window.addEventListener('resize',fit);
+fit(); reset(); requestAnimationFrame(loop);
+})();
+</script>
 </body>
 </html>
